@@ -193,6 +193,12 @@ class APIView(View):
         """
         authenticators = self.get_authenticators()
         www_authenticate_behavior = self.www_authenticate_behavior
+        # Ensure that misconfiguration of `www_authenticate_behavior` does not
+        # silently change response semantics. Fall back to the default
+        # behavior of using the first authenticator if an unexpected value
+        # is provided at the view level.
+        if www_authenticate_behavior not in ('first', 'all'):
+            www_authenticate_behavior = 'first'
         if authenticators:
             if www_authenticate_behavior == 'first':
                 return authenticators[0].authenticate_header(request)
