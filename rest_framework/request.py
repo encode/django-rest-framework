@@ -21,11 +21,15 @@ from django.utils.http import parse_header_parameters
 from rest_framework import exceptions
 from rest_framework.settings import api_settings
 
+MAX_MEDIA_TYPE_LENGTH = 256
+
 
 def is_form_media_type(media_type):
     """
     Return True if the media type is a valid form media type.
     """
+    if media_type is None or len(media_type) > MAX_MEDIA_TYPE_LENGTH:
+        return False
     base_media_type, params = parse_header_parameters(media_type)
     return (base_media_type == 'application/x-www-form-urlencoded' or
             base_media_type == 'multipart/form-data')
@@ -161,15 +165,14 @@ class Request:
         self.parsers = parsers or ()
         self.authenticators = authenticators or ()
         self.negotiator = negotiator or self._default_negotiator()
-        self.parser_context = parser_context
+        # Copy, as the same mapping may be passed to several requests.
+        self.parser_context = {} if parser_context is None else dict(parser_context)
         self._data = Empty
         self._files = Empty
         self._full_data = Empty
         self._content_type = Empty
         self._stream = Empty
 
-        if self.parser_context is None:
-            self.parser_context = {}
         self.parser_context['request'] = self
         self.parser_context['encoding'] = request.encoding or settings.DEFAULT_CHARSET
 
@@ -346,7 +349,7 @@ class Request:
             if media_type and is_form_media_type(media_type):
                 empty_data = QueryDict('', encoding=self._request._encoding)
             else:
-                empty_data = {}
+                empty_data = api_settings.DEFAULT_MISSING_DATA
             empty_files = MultiValueDict()
             return (empty_data, empty_files)
 
@@ -354,6 +357,10 @@ class Request:
 
         if not parser:
             raise exceptions.UnsupportedMediaType(media_type)
+
+        from rest_framework.parsers import FormParser, JSONParser
+        if isinstance(parser, (JSONParser, FormParser)):
+            stream = io.BytesIO(self.body)
 
         try:
             parsed = parser.parse(stream, media_type, self.parser_context)

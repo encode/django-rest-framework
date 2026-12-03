@@ -103,6 +103,13 @@ A view inspector class that will be used for schema generation.
 
 Default: `'rest_framework.schemas.openapi.AutoSchema'`
 
+#### DEFAULT_MISSING_DATA
+
+The value that should be used for `request.data` when the client did not send any data in the request body. This
+setting applies only if the client did not send a header indicating form encoding.
+
+Default: `None`
+
 ---
 
 ### Generic view settings
@@ -468,6 +475,16 @@ Default: `'rest_framework.views.exception_handler'`
 A string representing the key that should be used for serializer errors that do not refer to a specific field, but are instead general errors.
 
 Default: `'non_field_errors'`
+
+#### LIST_SERIALIZER_ERRORS_AS_DICT
+
+Controls the format of per-item validation errors produced by `ListSerializer`, including serializers instantiated with `many=True`.
+
+When set to `True`, errors are returned as a dictionary keyed by the indexes of invalid items. Valid items are omitted from the dictionary. This format was introduced in REST framework 3.18.0.
+
+When set to `False`, errors are returned in the list-based format used before REST framework 3.18, with one entry for each input item and an empty dictionary for each valid item. This format is deprecated and will be removed in REST framework 3.20.
+
+Default: `True`
 
 #### URL_FIELD_NAME
 

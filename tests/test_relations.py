@@ -4,7 +4,7 @@ import pytest
 from _pytest.monkeypatch import MonkeyPatch
 from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist
 from django.test import override_settings
-from django.urls import re_path
+from django.urls import path
 from django.utils.datastructures import MultiValueDict
 
 from rest_framework import relations, serializers
@@ -152,7 +152,7 @@ class TestProxiedPrimaryKeyRelatedField(APISimpleTestCase):
 
 
 urlpatterns = [
-    re_path(r'^example/(?P<name>.+)/$', lambda: None, name='example'),
+    path('example/<path:name>/', lambda: None, name='example'),
 ]
 
 
@@ -507,6 +507,41 @@ class TestManyRelatedField(APISimpleTestCase):
 
         mvd = MultiValueDict({'baz': ['bar1', 'bar2']})
         assert empty == self.field.get_value(mvd)
+
+
+class TestRelatedFieldGetChoicesUnhashable(APISimpleTestCase):
+    def test_get_choices_with_unhashable_to_representation(self):
+        """get_choices() should not raise TypeError when to_representation returns an unhashable type."""
+        queryset = MockQueryset([
+            MockObject(pk=1, name='foo'),
+            MockObject(pk=2, name='bar'),
+        ])
+
+        class DictRelatedField(serializers.RelatedField):
+            def to_representation(self, obj):
+                return {'id': obj.pk, 'name': obj.name}
+
+            def to_internal_value(self, data):
+                pass
+
+        field = DictRelatedField(read_only=True)
+        field.queryset = queryset
+        choices = field.get_choices()
+        assert choices == {
+            "{'id': 1, 'name': 'foo'}": '<MockObject name=foo, pk=1>',
+            "{'id': 2, 'name': 'bar'}": '<MockObject name=bar, pk=2>',
+        }
+
+    def test_get_choices_with_hashable_to_representation_unchanged(self):
+        """get_choices() should return original type keys when to_representation returns a hashable."""
+        queryset = MockQueryset([
+            MockObject(pk=1, name='foo'),
+            MockObject(pk=2, name='bar'),
+        ])
+        field = serializers.PrimaryKeyRelatedField(queryset=queryset)
+        choices = field.get_choices()
+        # Keys should remain ints (not stringified), preserving existing behavior
+        assert list(choices.keys()) == [1, 2]
 
 
 class TestHyperlink:

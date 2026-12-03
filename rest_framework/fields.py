@@ -4,7 +4,9 @@ import datetime
 import decimal
 import functools
 import inspect
+import math
 import re
+import sys
 import uuid
 import warnings
 from collections.abc import Mapping
@@ -16,7 +18,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import (
     EmailValidator, MaxLengthValidator, MaxValueValidator, MinLengthValidator,
     MinValueValidator, ProhibitNullCharactersValidator, RegexValidator,
-    URLValidator
+    URLValidator, ip_address_validators
 )
 from django.forms import FilePathField as DjangoFilePathField
 from django.forms import ImageField as DjangoImageField
@@ -30,13 +32,7 @@ from django.utils.formats import localize_input, sanitize_separators
 from django.utils.ipv6 import clean_ipv6_address
 from django.utils.translation import gettext_lazy as _
 
-try:
-    import pytz
-except ImportError:
-    pytz = None
-
 from rest_framework import DJANGO_DURATION_FORMAT, ISO_8601
-from rest_framework.compat import ip_address_validators
 from rest_framework.exceptions import ErrorDetail, ValidationError
 from rest_framework.settings import api_settings
 from rest_framework.utils import html, humanize_datetime, json, representation
@@ -63,6 +59,17 @@ class BuiltinSignatureError(Exception):
     pass
 
 
+if sys.version_info >= (3, 14):
+    # Annotations are evaluated lazily since Python 3.14 (PEP 649), and
+    # inspect.signature() evaluates them, raising NameError for names only
+    # imported under TYPE_CHECKING. Only parameter kinds and defaults are
+    # needed in is_simple_callable(). See https://github.com/encode/django-rest-framework/discussions/9959
+    import annotationlib
+    SIGNATURE_KWARGS = {'annotation_format': annotationlib.Format.FORWARDREF}
+else:
+    SIGNATURE_KWARGS = {}
+
+
 def is_simple_callable(obj):
     """
     True if the object is a callable that takes no arguments.
@@ -79,7 +86,7 @@ def is_simple_callable(obj):
     if not (inspect.isfunction(obj) or inspect.ismethod(obj) or isinstance(obj, functools.partial)):
         return False
 
-    sig = inspect.signature(obj)
+    sig = inspect.signature(obj, **SIGNATURE_KWARGS)
     params = sig.parameters.values()
     return all(
         param.kind == param.VAR_POSITIONAL or
@@ -708,12 +715,13 @@ class BooleanField(Field):
         self.fail("invalid", input=data)
 
     def to_representation(self, value):
-        if self._lower_if_str(value) in self.TRUE_VALUES:
-            return True
-        elif self._lower_if_str(value) in self.FALSE_VALUES:
-            return False
-        if self._lower_if_str(value) in self.NULL_VALUES and self.allow_null:
-            return None
+        with contextlib.suppress(TypeError):
+            if self._lower_if_str(value) in self.TRUE_VALUES:
+                return True
+            elif self._lower_if_str(value) in self.FALSE_VALUES:
+                return False
+            if self._lower_if_str(value) in self.NULL_VALUES and self.allow_null:
+                return None
         return bool(value)
 
 
@@ -972,11 +980,16 @@ class FloatField(Field):
             self.fail('max_string_length')
 
         try:
-            return float(data)
+            value = float(data)
         except (TypeError, ValueError):
             self.fail('invalid')
         except OverflowError:
             self.fail('overflow')
+
+        if not math.isfinite(value):
+            self.fail('invalid')
+
+        return value
 
     def to_representation(self, value):
         return float(value)
@@ -1080,7 +1093,11 @@ class DecimalField(Field):
 
         if exponent >= 0:
             # 1234500.0
-            total_digits = len(digittuple) + exponent
+            total_digits = len(digittuple)
+            if digittuple != (0,):
+                # A positive exponent adds that many trailing zeros,
+                # except for zero itself, e.g. 0E+3.
+                total_digits += exponent
             whole_digits = total_digits
             decimal_places = 0
         elif len(digittuple) > abs(exponent):
@@ -1177,17 +1194,12 @@ class DateTimeField(Field):
                     return value.astimezone(field_timezone)
                 except OverflowError:
                     self.fail('overflow')
-            try:
-                dt = timezone.make_aware(value, field_timezone)
-                # When the resulting datetime is a ZoneInfo instance, it won't necessarily
-                # throw given an invalid datetime, so we need to specifically check.
-                if not valid_datetime(dt):
-                    self.fail('make_aware', timezone=field_timezone)
-                return dt
-            except Exception as e:
-                if pytz and isinstance(e, pytz.exceptions.InvalidTimeError):
-                    self.fail('make_aware', timezone=field_timezone)
-                raise e
+            dt = timezone.make_aware(value, field_timezone)
+            # When the resulting datetime is a ZoneInfo instance, it won't necessarily
+            # throw given an invalid datetime, so we need to specifically check.
+            if not valid_datetime(dt):
+                self.fail('make_aware', timezone=field_timezone)
+            return dt
         elif (field_timezone is None) and timezone.is_aware(value):
             return timezone.make_naive(value, datetime.timezone.utc)
         return value
@@ -1760,7 +1772,14 @@ class DictField(Field):
         # We override the default field access in order to support
         # dictionaries in HTML forms.
         if html.is_html_input(dictionary):
-            return html.parse_html_dict(dictionary, prefix=self.field_name)
+            result = html.parse_html_dict(dictionary, prefix=self.field_name, default=empty)
+            if result is not empty:
+                return result
+            # If the field name itself is present in the input,
+            # treat it as an explicit empty dict (e.g. clearing the field).
+            if self.field_name in dictionary:
+                return {}
+            return empty
         return dictionary.get(self.field_name, empty)
 
     def to_internal_value(self, data):
@@ -1768,7 +1787,13 @@ class DictField(Field):
         Dicts of native values <- Dicts of primitive datatypes.
         """
         if html.is_html_input(data):
-            data = html.parse_html_dict(data)
+            # Coerce HTML form inputs (e.g. QueryDict/MultiValueDict) to a plain dict.
+            # Use `.dict()` when available to preserve existing behavior of taking
+            # the first value for each key, otherwise fall back to `dict()`.
+            if hasattr(data, 'dict'):
+                data = data.dict()
+            else:
+                data = dict(data)
         if not isinstance(data, dict):
             self.fail('not_a_dict', input_type=type(data).__name__)
         if not self.allow_empty and len(data) == 0:
@@ -1844,7 +1869,7 @@ class JSONField(Field):
                 return json.loads(data, cls=self.decoder)
             else:
                 json.dumps(data, cls=self.encoder)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, RecursionError):
             self.fail('invalid')
         return data
 

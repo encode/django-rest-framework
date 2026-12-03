@@ -945,7 +945,7 @@ class CursorPaginationTestsMixin:
                     'type': 'string',
                     'nullable': True,
                     'format': 'uri',
-                    'example': 'http://api.example.org/accounts/?cursor=cD00ODY%3D"'
+                    'example': 'http://api.example.org/accounts/?cursor=cD00ODY%3D'
                 },
                 'previous': {
                     'type': 'string',
@@ -1045,6 +1045,7 @@ class CursorPaginationModel(models.Model):
     created = models.IntegerField()
 
 
+@pytest.mark.usefixtures("reset_sequences")
 class TestCursorPaginationWithValueQueryset(CursorPaginationTestsMixin, TestCase):
     """
     Unit tests for `pagination.CursorPagination` for value querysets.

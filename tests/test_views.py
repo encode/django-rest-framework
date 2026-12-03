@@ -1,14 +1,15 @@
 import copy
-import unittest
+from unittest import mock
 
-from django import VERSION as DJANGO_VERSION
 from django.test import TestCase
+from django.views.decorators.vary import vary_on_headers
 
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.settings import APISettings, api_settings
 from rest_framework.test import APIRequestFactory
+from rest_framework.utils import mediatypes
 from rest_framework.views import APIView
 
 factory = APIRequestFactory()
@@ -83,6 +84,52 @@ class ClassBasedViewIntegrationTests(TestCase):
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert sanitise_json_error(response.data) == expected
 
+    def test_accept_tokens_cached_for_error_response(self):
+        token = 'text/plain; version=1'
+        with mock.patch.object(
+            mediatypes, 'parse_header_parameters',
+            wraps=mediatypes.parse_header_parameters
+        ) as parse:
+            response = self.view(factory.get('/', HTTP_ACCEPT=token))
+        assert response.status_code == status.HTTP_406_NOT_ACCEPTABLE
+        assert parse.call_args_list.count(mock.call(token)) == 1
+
+
+@api_view(['GET'])
+@vary_on_headers('X-Some-Header,X-Other-Header')
+def vary_headers_with_default_view(request):
+    return Response({'method': 'GET'})
+
+
+class CustomVaryHeadersView(APIView):
+    def get(self, request, *args, **kwargs):
+        # These will be merged with the Vary header in the response.
+        self.headers["Vary"] = "  X-Some-Header, X-Other-Header  , Cookie  "
+        return Response(
+            {'method': 'GET'},
+            headers={'Vary': 'X-Foo-Header,X-Bar-Header'},
+        )
+
+
+class VaryHeaderTests(TestCase):
+    def test_default_vary_headers_merge_not_overwrite(self):
+        response = vary_headers_with_default_view(factory.get('/'))
+        vary = response['Vary'].split(', ')
+        # "Accept" added, as JSON and Browsable renderers are enabled by default.
+        assert sorted(vary) == ['Accept', 'X-Other-Header', 'X-Some-Header']
+
+    def test_custom_vary_headers_merge_not_overwrite(self):
+        view = CustomVaryHeadersView.as_view()
+        response = view(factory.get('/'))
+        vary = response['Vary'].split(', ')
+        assert sorted(vary) == [
+            'Cookie',
+            'X-Bar-Header',
+            'X-Foo-Header',
+            'X-Other-Header',
+            'X-Some-Header',
+        ]
+
 
 class FunctionBasedViewIntegrationTests(TestCase):
     def setUp(self):
@@ -140,7 +187,6 @@ class TestCustomSettings(TestCase):
         assert response.data == {'error': 'SyntaxError'}
 
 
-@unittest.skipUnless(DJANGO_VERSION >= (5, 1), 'Only for Django 5.1+')
 class TestLoginRequiredMiddlewareCompat(TestCase):
     def test_class_based_view_opted_out(self):
         class_based_view = BasicView.as_view()

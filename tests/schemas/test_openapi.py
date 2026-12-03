@@ -61,7 +61,15 @@ class TestFieldMapping(TestCase):
             (serializers.ListField(), {'items': {}, 'type': 'array'}),
             (serializers.ListField(child=serializers.BooleanField()), {'items': {'type': 'boolean'}, 'type': 'array'}),
             (serializers.ListField(child=serializers.FloatField()), {'items': {'type': 'number'}, 'type': 'array'}),
+            (serializers.ListField(child=serializers.FloatField(min_value=0.0)),
+             {'items': {'type': 'number', 'minimum': 0.0}, 'type': 'array'}),
+            (serializers.ListField(child=serializers.FloatField(max_value=0.0)),
+             {'items': {'type': 'number', 'maximum': 0.0}, 'type': 'array'}),
             (serializers.ListField(child=serializers.CharField()), {'items': {'type': 'string'}, 'type': 'array'}),
+            (serializers.ListField(child=serializers.IntegerField(min_value=0)),
+             {'items': {'type': 'integer', 'minimum': 0}, 'type': 'array'}),
+            (serializers.ListField(child=serializers.IntegerField(max_value=0)),
+             {'items': {'type': 'integer', 'maximum': 0}, 'type': 'array'}),
             (serializers.ListField(child=serializers.IntegerField(max_value=4294967295)),
              {'items': {'type': 'integer', 'maximum': 4294967295, 'format': 'int64'}, 'type': 'array'}),
             (serializers.ListField(child=serializers.ChoiceField(choices=[('a', 'Choice A'), ('b', 'Choice B')])),
@@ -86,6 +94,38 @@ class TestFieldMapping(TestCase):
                 {'items': {'enum': [1, 2, 3], 'type': 'integer'}, 'type': 'array'}),
             (serializers.IntegerField(min_value=2147483648),
              {'type': 'integer', 'minimum': 2147483648, 'format': 'int64'}),
+        ]
+        for field, mapping in cases:
+            with self.subTest(field=field):
+                assert inspector.map_field(field) == mapping
+
+    def test_integer_field_int64_boundary_mapping(self):
+        inspector = AutoSchema()
+        cases = [
+            (
+                serializers.IntegerField(min_value=-2147483649),
+                {'type': 'integer', 'minimum': -2147483649, 'format': 'int64'},
+            ),
+            (
+                serializers.IntegerField(max_value=-2147483649),
+                {'type': 'integer', 'maximum': -2147483649, 'format': 'int64'},
+            ),
+            (
+                serializers.IntegerField(min_value=-2147483648),
+                {'type': 'integer', 'minimum': -2147483648},
+            ),
+            (
+                serializers.IntegerField(max_value=2147483648),
+                {'type': 'integer', 'maximum': 2147483648, 'format': 'int64'},
+            ),
+            (
+                serializers.IntegerField(max_value=2147483647),
+                {'type': 'integer', 'maximum': 2147483647},
+            ),
+            (
+                serializers.IntegerField(min_value=2147483648),
+                {'type': 'integer', 'minimum': 2147483648, 'format': 'int64'},
+            ),
         ]
         for field, mapping in cases:
             with self.subTest(field=field):
@@ -144,6 +184,22 @@ class TestFieldMapping(TestCase):
         assert data['properties']['rw_field']['nullable'], "rw_field nullable must be true"
         assert data['properties']['ro_field']['nullable'], "ro_field nullable must be true"
         assert data['properties']['ro_field']['readOnly'], "ro_field read_only must be true"
+
+    def test_model_field_default_in_schema(self):
+        class DefaultsModel(models.Model):
+            default_field = models.IntegerField(default=0)
+            callable_default_field = models.UUIDField(default=uuid.uuid4)
+
+        class Serializer(serializers.ModelSerializer):
+            class Meta:
+                model = DefaultsModel
+                fields = ["default_field", "callable_default_field"]
+
+        inspector = AutoSchema()
+
+        data = inspector.map_serializer(Serializer())
+        assert data['properties']['default_field']['default'] == 0, "model default must appear in schema"
+        assert 'default' not in data['properties']['callable_default_field'], "callable default must not appear in schema"
 
     def test_primary_key_related_field(self):
         class PrimaryKeyRelatedFieldSerializer(serializers.Serializer):

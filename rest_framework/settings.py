@@ -48,6 +48,7 @@ DEFAULTS = {
     'DEFAULT_CONTENT_NEGOTIATION_CLASS': 'rest_framework.negotiation.DefaultContentNegotiation',
     'DEFAULT_METADATA_CLASS': 'rest_framework.metadata.SimpleMetadata',
     'DEFAULT_VERSIONING_CLASS': None,
+    'DEFAULT_MISSING_DATA': None,
 
     # Generic view behavior
     'DEFAULT_PAGINATION_CLASS': None,
@@ -87,6 +88,7 @@ DEFAULTS = {
     # Exception handling
     'EXCEPTION_HANDLER': 'rest_framework.views.exception_handler',
     'NON_FIELD_ERRORS_KEY': 'non_field_errors',
+    'LIST_SERIALIZER_ERRORS_AS_DICT': True,
 
     # Testing
     'TEST_REQUEST_RENDERER_CLASSES': [
