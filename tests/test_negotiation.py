@@ -75,6 +75,13 @@ class TestAcceptedMediaType(TestCase):
         another_mediatype = _MediaType(';test_param=bar')
         assert mediatype.match(another_mediatype) is False
 
+    def test_empty_mediatype_matches_nothing(self):
+        empty = _MediaType('')
+        wildcard = _MediaType('*/*')
+        assert wildcard.match(empty) is False
+        assert empty.match(wildcard) is False
+        assert empty.match(empty) is False
+
     def test_mediatype_precedence_with_wildcard_subtype(self):
         mediatype = _MediaType('test/*')
         assert mediatype.precedence == 1
