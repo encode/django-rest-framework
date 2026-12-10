@@ -13,8 +13,9 @@ import sys
 
 from django import forms
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.core.paginator import Page
+from django.http import Http404
 from django.template import engines, loader
 from django.urls import NoReverseMatch
 from django.utils.http import parse_header_parameters
@@ -795,14 +796,21 @@ class AdminRenderer(BrowsableAPIRenderer):
                 # data that GET permissions are meant to protect.
                 try:
                     view.check_permissions(request)
-                except exceptions.APIException:
-                    # The user isn't permitted to perform the GET request, so
-                    # we must not expose the data it would return. Render only
-                    # the error data instead of the detail/list representation.
+                    if not hasattr(view, 'get'):
+                        raise exceptions.MethodNotAllowed('GET')
+                    get_response = view.get(request, *view.args, **view.kwargs)
+                except (exceptions.APIException, Http404, PermissionDenied):
+                    # The user isn't permitted to perform the GET request, the
+                    # view has no GET handler, or the GET request fails as
+                    # well (for example, because the same invalid query
+                    # parameters are rejected again). Render only the error
+                    # data instead of the detail/list representation. This
+                    # also ensures that we do not expose data that GET
+                    # permissions are meant to protect.
                     if not isinstance(data, dict):
                         data = {api_settings.NON_FIELD_ERRORS_KEY: data}
                 else:
-                    response = view.get(request, *view.args, **view.kwargs)
+                    response = get_response
                     data = response.data
 
         template = loader.get_template(self.template)

@@ -12,7 +12,7 @@ from django.urls import include, path, re_path
 from django.utils.safestring import SafeText
 from django.utils.translation import gettext_lazy as _
 
-from rest_framework import permissions, serializers, status
+from rest_framework import exceptions, permissions, serializers, status
 from rest_framework.decorators import action
 from rest_framework.permissions import BasePermission
 from rest_framework.renderers import (
@@ -1116,4 +1116,93 @@ class AdminRendererTests(TestCase):
         self.assertNotContains(response, 'super-duper-secret', status_code=400)
 
         # We should still show the validation error.
+        self.assertContains(response, 'any-post-is-invalid', status_code=400)
+
+    def test_invalid_get_request(self):
+        """
+        A GET request rejected with a 400 renders its errors instead of
+        raising the same error again from the simulated GET request.
+        """
+        factory = APIRequestFactory()
+
+        class DummyView(APIView):
+            renderer_classes = (AdminRenderer,)
+
+            def get(self, request):
+                if 'invalid' in request.query_params:
+                    raise serializers.ValidationError("invalid-query-param")
+                return Response({'content': 'page-content-on-get'})
+
+        view = DummyView.as_view()
+        request = factory.get('/?invalid=1')
+        response = view(request)
+        response.render()
+
+        self.assertContains(response, 'invalid-query-param', status_code=400)
+
+    def test_invalid_post_request_failing_get_request(self):
+        factory = APIRequestFactory()
+
+        class DummyView(APIView):
+            renderer_classes = (AdminRenderer,)
+
+            def get(self, request):
+                raise exceptions.NotFound("get-not-found")
+
+            def post(self, request):
+                raise serializers.ValidationError("any-post-is-invalid")
+
+        view = DummyView.as_view()
+        request = factory.post('/')
+        response = view(request)
+        response.render()
+
+        self.assertContains(response, 'any-post-is-invalid', status_code=400)
+        self.assertNotContains(response, 'get-not-found', status_code=400)
+
+    def test_invalid_put_request_missing_get_object_permissions(self):
+        factory = APIRequestFactory()
+
+        class PutOnlyObjectPermission(BasePermission):
+            def has_object_permission(self, request, view, obj):
+                return request.method == "PUT"
+
+        class DummyView(APIView):
+            renderer_classes = (AdminRenderer,)
+            permission_classes = (PutOnlyObjectPermission,)
+
+            def get_object(self):
+                obj = {'content': 'super-duper-secret'}
+                self.check_object_permissions(self.request, obj)
+                return obj
+
+            def get(self, request):
+                return Response(self.get_object())
+
+            def put(self, request):
+                self.get_object()
+                raise serializers.ValidationError("any-put-is-invalid")
+
+        view = DummyView.as_view()
+        request = factory.put('/')
+        response = view(request)
+        response.render()
+
+        self.assertNotContains(response, 'super-duper-secret', status_code=400)
+        self.assertContains(response, 'any-put-is-invalid', status_code=400)
+
+    def test_invalid_post_request_without_get_handler(self):
+        factory = APIRequestFactory()
+
+        class DummyView(APIView):
+            renderer_classes = (AdminRenderer,)
+
+            def post(self, request):
+                raise serializers.ValidationError("any-post-is-invalid")
+
+        view = DummyView.as_view()
+        request = factory.post('/')
+        response = view(request)
+        response.render()
+
         self.assertContains(response, 'any-post-is-invalid', status_code=400)
