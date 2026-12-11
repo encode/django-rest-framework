@@ -1559,11 +1559,12 @@ class ModelSerializer(Serializer):
                 default = unique_constraint_field.default
             elif unique_constraint_field.null:
                 default = None
-            elif unique_constraint_field.blank and isinstance(unique_constraint_field, (models.CharField, models.TextField)):
-                # Django saves an omitted `blank=True` text field as an
-                # empty string, so use that as the default rather than
-                # making the field required.
-                default = ''
+            elif unique_constraint_field.blank:
+                # A `blank=True` field is not required input, so use the
+                # value Django would fall back to for an omitted field
+                # (an empty string for text fields, `None` otherwise)
+                # as the default rather than making the field required.
+                default = unique_constraint_field.get_default()
             else:
                 default = empty
 
