@@ -1,12 +1,15 @@
 import re
+import unittest
 from collections.abc import MutableMapping
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import django
 import pytest
 from django.core.cache import cache
 from django.db import models
 from django.http.request import HttpRequest
+from django.templatetags.static import static
 from django.test import TestCase, override_settings
 from django.urls import include, path, re_path
 from django.utils.safestring import SafeText
@@ -873,6 +876,84 @@ class BrowsableAPIRendererTests(URLPatternsTestCase):
             serializer.data, DummyDeleteView(), 'DELETE', request
         )
         assert delete_form is None
+
+
+@unittest.skipUnless(django.VERSION >= (6, 0), 'Only for Django 6.0+')
+class BrowsableAPICSPNonceTests(URLPatternsTestCase):
+    """
+    Under a 'strict-dynamic' policy, every script the browsable API loads
+    must carry the request's nonce.
+    """
+    class ExampleView(APIView):
+        def get(self, request):
+            return Response({'name': 'example'})
+
+    urlpatterns = [
+        path('api/', ExampleView.as_view()),
+        path('admin-api/', ExampleView.as_view(renderer_classes=[AdminRenderer])),
+    ]
+
+    script_names = [
+        'jquery-3.7.1.min.js',
+        'ajax-form.js',
+        'csrf.js',
+        'bootstrap.min.js',
+        'prettify-min.js',
+        'default.js',
+        'load-ajax-form.js',
+    ]
+
+    def setUp(self):
+        # django.utils.csp only exists on Django 6.0+, so this can't be a class decorator.
+        from django.utils.csp import CSP
+
+        settings_override = override_settings(
+            MIDDLEWARE=('django.middleware.csp.ContentSecurityPolicyMiddleware',),
+            SECURE_CSP={'script-src': [CSP.NONCE, CSP.STRICT_DYNAMIC]},
+            TEMPLATES=[{
+                'BACKEND': 'django.template.backends.django.DjangoTemplates',
+                'APP_DIRS': True,
+                'OPTIONS': {
+                    'debug': True,
+                    'context_processors': ['django.template.context_processors.csp'],
+                },
+            }],
+        )
+        settings_override.enable()
+        self.addCleanup(settings_override.disable)
+
+    def assert_scripts_nonced(self, response):
+        match = re.search(r"'nonce-([^']+)'", response['Content-Security-Policy'])
+        assert match, 'No nonce in the Content-Security-Policy header'
+        nonce = match.group(1)
+        scripts = re.findall(r'<script src="([^"]+)"([^>]*)>', response.content.decode())
+        expected = [static(f'rest_framework/js/{name}') for name in self.script_names]
+        assert [src for src, _ in scripts] == expected
+        for src, attrs in scripts:
+            assert attrs == f' nonce="{nonce}"', src
+
+    def test_browsable_api_scripts_carry_nonce(self):
+        response = self.client.get('/api/', headers={'accept': 'text/html'})
+        self.assert_scripts_nonced(response)
+
+    def test_admin_renderer_scripts_carry_nonce(self):
+        response = self.client.get('/admin-api/', headers={'accept': 'text/html'})
+        self.assert_scripts_nonced(response)
+
+
+class BrowsableAPIWithoutCSPTests(URLPatternsTestCase):
+    """
+    Without the CSP context processor, script tags have no nonce attribute.
+    """
+    urlpatterns = BrowsableAPICSPNonceTests.urlpatterns
+
+    def test_browsable_api_scripts_have_no_nonce(self):
+        response = self.client.get('/api/', headers={'accept': 'text/html'})
+        assert 'nonce' not in response.content.decode()
+
+    def test_admin_renderer_scripts_have_no_nonce(self):
+        response = self.client.get('/admin-api/', headers={'accept': 'text/html'})
+        assert 'nonce' not in response.content.decode()
 
 
 class AdminRendererTests(TestCase):
