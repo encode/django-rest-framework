@@ -293,13 +293,13 @@
           "csrfToken": "{% if request %}{{ csrf_token }}{% endif %}"
         }
       </script>
-      <script src="{% static "rest_framework/js/jquery-3.7.1.min.js" %}"></script>
-      <script src="{% static "rest_framework/js/ajax-form.js" %}"></script>
-      <script src="{% static "rest_framework/js/csrf.js" %}"></script>
-      <script src="{% static "rest_framework/js/bootstrap.min.js" %}"></script>
-      <script src="{% static "rest_framework/js/prettify-min.js" %}"></script>
-      <script src="{% static "rest_framework/js/default.js" %}"></script>
-      <script src="{% static "rest_framework/js/load-ajax-form.js" %}"></script>
+      <script src="{% static "rest_framework/js/jquery-3.7.1.min.js" %}"{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
+      <script src="{% static "rest_framework/js/ajax-form.js" %}"{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
+      <script src="{% static "rest_framework/js/csrf.js" %}"{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
+      <script src="{% static "rest_framework/js/bootstrap.min.js" %}"{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
+      <script src="{% static "rest_framework/js/prettify-min.js" %}"{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
+      <script src="{% static "rest_framework/js/default.js" %}"{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
+      <script src="{% static "rest_framework/js/load-ajax-form.js" %}"{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
     {% endblock %}
 
   </body>
