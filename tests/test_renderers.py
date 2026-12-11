@@ -9,6 +9,7 @@ import pytest
 from django.core.cache import cache
 from django.db import models
 from django.http.request import HttpRequest
+from django.templatetags.static import static
 from django.test import TestCase, override_settings
 from django.urls import include, path, re_path
 from django.utils.safestring import SafeText
@@ -892,14 +893,14 @@ class BrowsableAPICSPNonceTests(URLPatternsTestCase):
         path('admin-api/', ExampleView.as_view(renderer_classes=[AdminRenderer])),
     ]
 
-    script_sources = [
-        '/static/rest_framework/js/jquery-3.7.1.min.js',
-        '/static/rest_framework/js/ajax-form.js',
-        '/static/rest_framework/js/csrf.js',
-        '/static/rest_framework/js/bootstrap.min.js',
-        '/static/rest_framework/js/prettify-min.js',
-        '/static/rest_framework/js/default.js',
-        '/static/rest_framework/js/load-ajax-form.js',
+    script_names = [
+        'jquery-3.7.1.min.js',
+        'ajax-form.js',
+        'csrf.js',
+        'bootstrap.min.js',
+        'prettify-min.js',
+        'default.js',
+        'load-ajax-form.js',
     ]
 
     def setUp(self):
@@ -926,7 +927,8 @@ class BrowsableAPICSPNonceTests(URLPatternsTestCase):
         assert match, 'No nonce in the Content-Security-Policy header'
         nonce = match.group(1)
         scripts = re.findall(r'<script src="([^"]+)"([^>]*)>', response.content.decode())
-        assert [src for src, _ in scripts] == self.script_sources
+        expected = [static(f'rest_framework/js/{name}') for name in self.script_names]
+        assert [src for src, _ in scripts] == expected
         for src, attrs in scripts:
             assert attrs == f' nonce="{nonce}"', src
 
