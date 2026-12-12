@@ -734,6 +734,222 @@ class TestOperationIntrospection(TestCase):
         properties = component['properties']
         assert properties['attachment']['format'] == 'binary'
 
+    def test_request_body_filefield_uses_multipart_media_type(self):
+        class BookSerializer(serializers.Serializer):
+            title = serializers.CharField()
+            cover = serializers.FileField()
+
+        class View(generics.RetrieveUpdateAPIView, generics.CreateAPIView):
+            serializer_class = BookSerializer
+
+        for method in ('POST', 'PUT', 'PATCH'):
+            with self.subTest(method=method):
+                view = create_view(View, method, create_request('/books/'))
+                inspector = AutoSchema()
+                inspector.view = view
+
+                request_body = inspector.get_request_body('/books/', method)
+                assert list(request_body['content'].keys()) == ['multipart/form-data']
+                assert request_body['content']['multipart/form-data']['schema'] == {
+                    '$ref': '#/components/schemas/Book'
+                }
+                assert inspector.request_media_types == ['multipart/form-data']
+
+    def test_request_body_filefield_variants_use_multipart(self):
+        class NestedSerializer(serializers.Serializer):
+            name = serializers.CharField()
+
+        cases = [
+            ('image_field', {'image': serializers.ImageField()}),
+            ('optional_file_field', {'cover': serializers.FileField(required=False)}),
+            ('list_of_files', {'attachments': serializers.ListField(child=serializers.FileField())}),
+            (
+                'file_and_scalar_list',
+                {
+                    'cover': serializers.FileField(),
+                    'tags': serializers.ListField(child=serializers.CharField()),
+                },
+            ),
+            (
+                'file_and_read_only_composite',
+                {
+                    'cover': serializers.FileField(),
+                    'metadata': serializers.DictField(read_only=True),
+                    'nested': NestedSerializer(read_only=True),
+                },
+            ),
+            (
+                'file_and_hidden_field',
+                {
+                    'cover': serializers.FileField(),
+                    'owner': serializers.HiddenField(default='system'),
+                },
+            ),
+        ]
+
+        for label, field_defs in cases:
+            with self.subTest(case=label):
+                serializer_cls = type('UploadSerializer', (serializers.Serializer,), field_defs)
+
+                class View(generics.CreateAPIView):
+                    serializer_class = serializer_cls
+
+                view = create_view(View, 'POST', create_request('/upload/'))
+                inspector = AutoSchema()
+                inspector.view = view
+
+                request_body = inspector.get_request_body('/upload/', 'POST')
+                assert list(request_body['content'].keys()) == ['multipart/form-data']
+                assert inspector.request_media_types == ['multipart/form-data']
+
+    def test_request_body_non_writable_or_non_binary_file_keeps_all_parsers(self):
+        default_media_types = [
+            'application/json',
+            'application/x-www-form-urlencoded',
+            'multipart/form-data',
+        ]
+        cases = [
+            (
+                'read_only_file',
+                {
+                    'title': serializers.CharField(),
+                    'cover': serializers.FileField(read_only=True),
+                },
+            ),
+            (
+                'read_only_list_of_files',
+                {
+                    'title': serializers.CharField(),
+                    'attachments': serializers.ListField(child=serializers.FileField(), read_only=True),
+                },
+            ),
+            (
+                'filepath_field',
+                {
+                    'file_path': serializers.FilePathField(path='.'),
+                },
+            ),
+        ]
+
+        for label, field_defs in cases:
+            with self.subTest(case=label):
+                serializer_cls = type('ItemSerializer', (serializers.Serializer,), field_defs)
+
+                class View(generics.CreateAPIView):
+                    serializer_class = serializer_cls
+
+                view = create_view(View, 'POST', create_request('/items/'))
+                inspector = AutoSchema()
+                inspector.view = view
+
+                request_body = inspector.get_request_body('/items/', 'POST')
+                assert list(request_body['content'].keys()) == default_media_types
+
+    def test_request_body_filefield_with_composite_field_keeps_all_parsers(self):
+        default_media_types = [
+            'application/json',
+            'application/x-www-form-urlencoded',
+            'multipart/form-data',
+        ]
+
+        class NestedSerializer(serializers.Serializer):
+            name = serializers.CharField()
+
+        cases = [
+            ('dict_field', serializers.DictField()),
+            ('hstore_field', serializers.HStoreField()),
+            ('json_field', serializers.JSONField()),
+            ('nested_serializer', NestedSerializer()),
+            ('nested_list_serializer', NestedSerializer(many=True)),
+            ('list_of_dicts', serializers.ListField(child=serializers.DictField())),
+            ('nested_list_field', serializers.ListField(child=serializers.ListField(child=serializers.CharField()))),
+        ]
+
+        for label, composite_field in cases:
+            with self.subTest(case=label):
+                serializer_cls = type(
+                    'MixedSerializer',
+                    (serializers.Serializer,),
+                    {
+                        'cover': serializers.FileField(),
+                        'extra': composite_field,
+                    },
+                )
+
+                class View(generics.CreateAPIView):
+                    serializer_class = serializer_cls
+
+                view = create_view(View, 'POST', create_request('/mixed/'))
+                inspector = AutoSchema()
+                inspector.view = view
+
+                request_body = inspector.get_request_body('/mixed/', 'POST')
+                assert list(request_body['content'].keys()) == default_media_types
+
+    def test_request_body_filefield_respects_view_parser_classes(self):
+        class UploadSerializer(serializers.Serializer):
+            cover = serializers.FileField()
+
+        class JsonOnlyView(generics.CreateAPIView):
+            serializer_class = UploadSerializer
+            parser_classes = [JSONParser]
+
+        class JsonAndMultipartView(generics.CreateAPIView):
+            serializer_class = UploadSerializer
+            parser_classes = [JSONParser, MultiPartParser]
+
+        json_view = create_view(JsonOnlyView, 'POST', create_request('/upload/'))
+        json_inspector = AutoSchema()
+        json_inspector.view = json_view
+        json_body = json_inspector.get_request_body('/upload/', 'POST')
+        assert list(json_body['content'].keys()) == ['application/json']
+
+        mixed_view = create_view(JsonAndMultipartView, 'POST', create_request('/upload/'))
+        mixed_inspector = AutoSchema()
+        mixed_inspector.view = mixed_view
+        mixed_body = mixed_inspector.get_request_body('/upload/', 'POST')
+        assert list(mixed_body['content'].keys()) == ['multipart/form-data']
+
+    def test_request_body_filefield_end_to_end_schema(self):
+        class BookSerializer(serializers.Serializer):
+            cover = serializers.FileField()
+
+        class BooksView(generics.CreateAPIView):
+            serializer_class = BookSerializer
+
+        generator = SchemaGenerator(patterns=[path('api/books/', BooksView.as_view())])
+        schema = generator.get_schema(request=create_request('/'))
+
+        post_op = schema['paths']['/api/books/']['post']
+        assert list(post_op['requestBody']['content'].keys()) == ['multipart/form-data']
+        assert list(post_op['responses']['201']['content'].keys()) == ['application/json']
+        assert schema['components']['schemas']['Book']['properties']['cover'] == {
+            'type': 'string',
+            'format': 'binary',
+        }
+
+    def test_request_body_custom_request_serializer_with_filefield(self):
+        class UploadRequestSerializer(serializers.Serializer):
+            cover = serializers.FileField()
+
+        class UploadResponseSerializer(serializers.Serializer):
+            id = serializers.IntegerField()
+
+        class CustomSchema(AutoSchema):
+            def get_request_serializer(self, path, method):
+                return UploadRequestSerializer()
+
+            def get_response_serializer(self, path, method):
+                return UploadResponseSerializer()
+
+        view = create_view(views.ExampleGenericAPIView, 'POST', create_request('/upload/'))
+        inspector = CustomSchema()
+        inspector.view = view
+
+        operation = inspector.get_operation('/upload/', 'POST')
+        assert list(operation['requestBody']['content'].keys()) == ['multipart/form-data']
+        assert list(operation['responses']['201']['content'].keys()) == ['application/json']
+
     def test_retrieve_response_body_generation(self):
         """
         Test that a list of properties is returned for retrieve item views.
