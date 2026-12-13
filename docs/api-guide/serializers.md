@@ -143,7 +143,7 @@ For example:
         def save(self):
             email = self.validated_data['email']
             message = self.validated_data['message']
-            send_email(from=email, message=message)
+            send_email(from_email=email, message=message)
 
 Note that in the case above we're now having to access the serializer `.validated_data` property directly.
 
