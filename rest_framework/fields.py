@@ -1818,6 +1818,8 @@ class DictField(Field):
                 result[key] = self.child.run_validation(value)
             except ValidationError as e:
                 errors[key] = e.detail
+            except DjangoValidationError as e:
+                errors[key] = get_error_detail(e)
 
         if not errors:
             return result
