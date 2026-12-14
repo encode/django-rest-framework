@@ -1719,7 +1719,10 @@ class TestTZWithDateTimeField(FieldValues):
             '2016-12-19T10:00:00+05:30': datetime.datetime(2016, 12, 19, 10, tzinfo=kolkata),
             datetime.datetime(2016, 12, 19, 10): datetime.datetime(2016, 12, 19, 10, tzinfo=kolkata),
         }
-        cls.invalid_inputs = {}
+        cls.invalid_inputs = {
+            '0001-01-01T00:00:00': ['Datetime value out of range.'],
+            datetime.datetime(1, 1, 1): ['Datetime value out of range.'],
+        }
         cls.outputs = {
             datetime.datetime(2016, 12, 19, 10): '2016-12-19T10:00:00+05:30',
             datetime.datetime(2016, 12, 19, 4, 30, tzinfo=utc): '2016-12-19T10:00:00+05:30',
