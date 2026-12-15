@@ -1203,8 +1203,9 @@ class DateTimeField(Field):
                 # The check converts to UTC, which overflows close to
                 # datetime.min/datetime.max.
                 self.fail('overflow')
-            if not is_valid:
-                self.fail('make_aware', timezone=field_timezone)
+            else:
+                if not is_valid:
+                    self.fail('make_aware', timezone=field_timezone)
             return dt
         elif (field_timezone is None) and timezone.is_aware(value):
             return timezone.make_naive(value, datetime.timezone.utc)
