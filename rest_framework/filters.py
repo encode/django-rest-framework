@@ -126,6 +126,8 @@ class SearchFilter(BaseFilterBackend):
                 continue
             parts = search_field.split(LOOKUP_SEP)
             for part in parts:
+                if part == "pk":
+                    part = opts.pk.name
                 field = opts.get_field(part)
                 if hasattr(field, 'get_path_info'):
                     # This field is a relation, update opts to follow the relation
@@ -312,7 +314,7 @@ class OrderingFilter(BaseFilterBackend):
                 (field.name, field.verbose_name) for field in queryset.model._meta.fields
             ]
             valid_fields += [
-                (key, key.title().split('__'))
+                (key, ' '.join(key.title().split('__')))
                 for key in queryset.query.annotations
             ]
         else:
