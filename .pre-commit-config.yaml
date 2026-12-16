@@ -31,14 +31,11 @@ repos:
   rev: v2.4.3
   hooks:
   - id: codespell
-    additional_dependencies:
-      # python doesn't come with a toml parser prior to 3.11
-      - "tomli; python_version < '3.11'"
 - repo: https://github.com/asottile/pyupgrade
   rev: v3.22.0
   hooks:
   - id: pyupgrade
-    args: ["--py310-plus", "--keep-percent-format"]
+    args: ["--py311-plus", "--keep-percent-format"]
 - repo: https://github.com/tox-dev/pyproject-fmt
   rev: v2.31.2
   hooks:
