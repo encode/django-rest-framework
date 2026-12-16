@@ -122,9 +122,9 @@ class TestSimpleBoundField:
             assert serializer.is_valid()
             rendered = renderer.render_field(serializer['bool_field'], {})
             expected_packed = (
-                '<divclass="form-group">'
-                '<label>Boolfield</label>'
-                '<selectclass="form-control"name="bool_field">'
+                '<divclass="form-groupmb-3">'
+                '<labelclass="form-label">Boolfield</label>'
+                '<selectclass="form-select"name="bool_field">'
             ) + options + '</select></div>'
             rendered_packed = ''.join(rendered.split())
             assert rendered_packed == expected_packed
@@ -142,10 +142,10 @@ class TestSimpleBoundField:
         renderer = HTMLFormRenderer()
         rendered = renderer.render_field(serializer['bool_field'], {})
         expected_packed = (
-            '<divclass="form-group">'
-            '<divclass="checkbox">'
-            '<label>'
-            '<inputtype="checkbox"name="bool_field"value="true"checked>'
+            '<divclass="form-groupmb-3">'
+            '<divclass="form-check">'
+            '<labelclass="form-check-label">'
+            '<inputclass="form-check-input"type="checkbox"name="bool_field"value="true"checked>'
             'Boolfield'
             '</label>'
             '</div>'
