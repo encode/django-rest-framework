@@ -13,6 +13,7 @@ from django.utils.encoding import force_str
 from django.utils.text import smart_split, unescape_string_literal
 from django.utils.translation import gettext_lazy as _
 
+from rest_framework.exceptions import ValidationError
 from rest_framework.fields import CharField
 from rest_framework.settings import api_settings
 
@@ -52,6 +53,9 @@ class BaseFilterBackend:
 class SearchFilter(BaseFilterBackend):
     # The URL query parameter used for the search.
     search_param = api_settings.SEARCH_PARAM
+    # The maximum number of search terms accepted in a single request.
+    # Set to `None` to disable the limit.
+    max_search_terms = 32
     template = 'rest_framework/filters/search.html'
     lookup_prefixes = {
         '^': 'istartswith',
@@ -141,6 +145,18 @@ class SearchFilter(BaseFilterBackend):
 
         if not search_fields or not search_terms:
             return queryset
+
+        # Each term adds a condition per search field to the query, so the
+        # number of terms is bounded to keep the cost of a request in check.
+        if (
+            self.max_search_terms is not None and
+            len(search_terms) > self.max_search_terms
+        ):
+            raise ValidationError(
+                _('Search may not contain more than {max_terms} terms.').format(
+                    max_terms=self.max_search_terms
+                )
+            )
 
         orm_lookups = [
             self.construct_search(str(search_field), queryset)
