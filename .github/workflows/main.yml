@@ -67,7 +67,7 @@ jobs:
       run: tox run -f py$(echo ${{ matrix.python-version }} | tr -d . | cut -f 1 -d '-')
 
     - name: Run extra tox targets
-      if: ${{ matrix.python-version == '3.13' }}
+      if: ${{ matrix.python-version == '3.14' }}
       run: |
         tox -e base,dist,docs
 
