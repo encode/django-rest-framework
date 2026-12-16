@@ -26,7 +26,7 @@ from rest_framework.fields import (
 from rest_framework.utils import json
 from tests.models import UUIDForeignKeyTarget
 
-utc = datetime.timezone.utc
+utc = datetime.UTC
 
 # Tests for helper functions.
 # ---------------------------
