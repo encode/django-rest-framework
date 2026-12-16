@@ -2919,11 +2919,11 @@ class ProfileDetail(APIView):
 </code></pre></div>
 <h3 id="using-template-packs">Using template packs<a class="headerlink" href="#using-template-packs" title="Permanent link">&para;</a></h3>
 <p>The <code>render_form</code> tag takes an optional <code>template_pack</code> argument, that specifies which template directory should be used for rendering the form and form fields.</p>
-<p>REST framework includes three built-in template packs, all based on Bootstrap 3. The built-in styles are <code>horizontal</code>, <code>vertical</code>, and <code>inline</code>. The default style is <code>horizontal</code>. To use any of these template packs you'll want to also include the Bootstrap 3 CSS.</p>
-<p>The following HTML will link to a CDN hosted version of the Bootstrap 3 CSS:</p>
+<p>REST framework includes three built-in template packs, all based on Bootstrap 5. The built-in styles are <code>horizontal</code>, <code>vertical</code>, and <code>inline</code>. The default style is <code>horizontal</code>. To use any of these template packs you'll want to also include the Bootstrap 5 CSS.</p>
+<p>The following HTML will link to a CDN hosted version of the Bootstrap 5 CSS:</p>
 <div class="language-text highlight"><pre><span></span><code>&lt;head&gt;
     …
-    &lt;link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.5/css/bootstrap.min.css"&gt;
+    &lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"&gt;
 &lt;/head&gt;
 </code></pre></div>
 <p>Third party packages may include alternate template packs, by bundling a template directory containing the necessary form and field templates.</p>
@@ -2950,7 +2950,7 @@ class ProfileDetail(APIView):
 &lt;form action="{% url 'login' %}" method="post" novalidate&gt;
     {% csrf_token %}
     {% render_form serializer template_pack='rest_framework/vertical' %}
-    &lt;button type="submit" class="btn btn-default"&gt;Sign in&lt;/button&gt;
+    &lt;button type="submit" class="btn btn-secondary"&gt;Sign in&lt;/button&gt;
 &lt;/form&gt;
 </code></pre></div>
 <p><img alt="Vertical form example" src="../../img/vertical.png" /></p>
@@ -2965,9 +2965,9 @@ class ProfileDetail(APIView):
 &lt;form class="form-horizontal" action="{% url 'login' %}" method="post" novalidate&gt;
     {% csrf_token %}
     {% render_form serializer %}
-    &lt;div class="form-group"&gt;
-        &lt;div class="col-sm-offset-2 col-sm-10"&gt;
-            &lt;button type="submit" class="btn btn-default"&gt;Sign in&lt;/button&gt;
+    &lt;div class="row mb-3"&gt;
+        &lt;div class="offset-sm-2 col-sm-10"&gt;
+            &lt;button type="submit" class="btn btn-secondary"&gt;Sign in&lt;/button&gt;
         &lt;/div&gt;
     &lt;/div&gt;
 &lt;/form&gt;
@@ -2980,10 +2980,10 @@ class ProfileDetail(APIView):
 
 ...
 
-&lt;form class="form-inline" action="{% url 'login' %}" method="post" novalidate&gt;
+&lt;form class="d-flex align-items-center gap-2" action="{% url 'login' %}" method="post" novalidate&gt;
     {% csrf_token %}
     {% render_form serializer template_pack='rest_framework/inline' %}
-    &lt;button type="submit" class="btn btn-default"&gt;Sign in&lt;/button&gt;
+    &lt;button type="submit" class="btn btn-secondary"&gt;Sign in&lt;/button&gt;
 &lt;/form&gt;
 </code></pre></div>
 <p><img alt="Inline form example" src="../../img/inline.png" /></p>
