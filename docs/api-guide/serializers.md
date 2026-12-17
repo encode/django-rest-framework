@@ -1145,10 +1145,10 @@ This would then allow you to do the following:
     >>>         model = User
     >>>         fields = ['id', 'username', 'email']
     >>>
-    >>> print(UserSerializer(user))
+    >>> print(UserSerializer(user).data)
     {'id': 2, 'username': 'jonwatts', 'email': 'jon@example.com'}
     >>>
-    >>> print(UserSerializer(user, fields=('id', 'email')))
+    >>> print(UserSerializer(user, fields=('id', 'email')).data)
     {'id': 2, 'email': 'jon@example.com'}
 
 ### Customizing the default fields
