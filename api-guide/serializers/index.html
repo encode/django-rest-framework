@@ -5515,10 +5515,10 @@ class MySerializer(MyBaseSerializer):
 &gt;&gt;&gt;         model = User
 &gt;&gt;&gt;         fields = ['id', 'username', 'email']
 &gt;&gt;&gt;
-&gt;&gt;&gt; print(UserSerializer(user))
+&gt;&gt;&gt; print(UserSerializer(user).data)
 {'id': 2, 'username': 'jonwatts', 'email': 'jon@example.com'}
 &gt;&gt;&gt;
-&gt;&gt;&gt; print(UserSerializer(user, fields=('id', 'email')))
+&gt;&gt;&gt; print(UserSerializer(user, fields=('id', 'email')).data)
 {'id': 2, 'email': 'jon@example.com'}
 </code></pre></div>
 <h3 id="customizing-the-default-fields">Customizing the default fields<a class="headerlink" href="#customizing-the-default-fields" title="Permanent link">&para;</a></h3>
