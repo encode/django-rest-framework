@@ -888,6 +888,9 @@ class IPAddressField(CharField):
         if not isinstance(data, str):
             self.fail('invalid', value=data)
 
+        if self.trim_whitespace:
+            data = data.strip()
+
         if ':' in data:
             try:
                 if self.protocol in ('both', 'ipv6'):
