@@ -25,10 +25,12 @@ from django.db.models.functions import Now
 from django.db.models.signals import m2m_changed
 from django.dispatch import receiver
 from django.test import TestCase
+from django.utils import timezone
 
-from rest_framework import serializers
+from rest_framework import generics, serializers
 from rest_framework.compat import postgres_fields
 from rest_framework.fields import ChoiceField
+from rest_framework.test import APIRequestFactory
 
 from .models import NestedForeignKeySource
 
@@ -1779,3 +1781,93 @@ class Issue7134Test(TestCase):
             [error.code for error in ctx.exception.detail['value']],
             ['max_value'],
         )
+
+
+class ModelDefaultsModel(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    title = models.CharField(max_length=20)
+    count = models.IntegerField(default=0)
+    published_at = models.DateTimeField(default=timezone.now)
+    enabled = models.BooleanField(default=True)
+
+
+class ModelDefaultsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ModelDefaultsModel
+        fields = '__all__'
+
+
+class ModelDefaultsDetailView(generics.RetrieveUpdateAPIView):
+    queryset = ModelDefaultsModel.objects.all()
+    serializer_class = ModelDefaultsSerializer
+
+
+class TestModelDefaultsNotPropagated(TestCase):
+    def setUp(self):
+        self.factory = APIRequestFactory()
+        self.view = ModelDefaultsDetailView.as_view()
+        self.published_at = timezone.now().replace(microsecond=0) - datetime.timedelta(days=365)
+        self.instance = ModelDefaultsModel.objects.create(
+            title='old', count=5, published_at=self.published_at, enabled=False,
+        )
+
+    def put(self, data, format='json'):
+        pk = self.instance.pk
+        request = self.factory.put(f'/{pk}/', data, format=format)
+        return self.view(request, pk=pk)
+
+    def test_put_without_pk_updates_the_existing_row(self):
+        """
+        The pk comes from the URL, so a full update that leaves it out of the
+        body must update that row, not create a new row with a new pk.
+        """
+        response = self.put({'title': 'new'})
+
+        assert response.status_code == 200, response.data
+        assert response.data['id'] == str(self.instance.pk)
+        assert ModelDefaultsModel.objects.count() == 1
+        self.instance.refresh_from_db()
+        assert self.instance.title == 'new'
+
+    def test_put_leaves_omitted_fields_unchanged(self):
+        """
+        A full update that leaves out fields with a model default must not
+        reset them to that default.
+        """
+        response = self.put({'id': str(self.instance.pk), 'title': 'new'})
+
+        assert response.status_code == 200, response.data
+        self.instance.refresh_from_db()
+        assert self.instance.title == 'new'
+        assert self.instance.count == 5
+        assert self.instance.published_at == self.published_at
+        assert self.instance.enabled is False
+
+    def test_html_form_can_uncheck_boolean_field(self):
+        """
+        HTML forms leave out unchecked checkboxes, so a missing boolean in form
+        data means False, even when the model default is True.
+        """
+        self.instance.enabled = True
+        self.instance.save()
+
+        response = self.put({'id': str(self.instance.pk), 'title': 'new'}, format='multipart')
+
+        assert response.status_code == 200, response.data
+        self.instance.refresh_from_db()
+        assert self.instance.enabled is False
+
+    def test_omitted_fields_are_not_in_validated_data(self):
+        """
+        `validated_data` only holds the fields the client sent, so code can
+        tell an omitted field apart from one sent with the default value
+        (#9310). The model applies its defaults when the instance is saved.
+        """
+        serializer = ModelDefaultsSerializer(data={'title': 'new'})
+
+        assert serializer.is_valid(), serializer.errors
+        assert serializer.validated_data == {'title': 'new'}
+
+        instance = serializer.save()
+        assert instance.count == 0
+        assert instance.enabled is True
