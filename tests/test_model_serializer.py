@@ -1630,6 +1630,10 @@ class ModelDefaultsModel(models.Model):
     enabled = models.BooleanField(default=True)
 
 
+class ModelDefaultsSentinelModel(models.Model):
+    content_type = models.TextField(default='undefined')
+
+
 class ModelDefaultsSerializer(serializers.ModelSerializer):
     class Meta:
         model = ModelDefaultsModel
@@ -1671,7 +1675,7 @@ class TestModelDefaultsNotPropagated(TestCase):
     def test_put_leaves_omitted_fields_unchanged(self):
         """
         A full update that leaves out fields with a model default must not
-        reset them to that default.
+        reset them to that default (#9310).
         """
         response = self.put({'id': str(self.instance.pk), 'title': 'new'})
 
@@ -1710,3 +1714,25 @@ class TestModelDefaultsNotPropagated(TestCase):
         instance = serializer.save()
         assert instance.count == 0
         assert instance.enabled is True
+
+    def test_field_validator_does_not_run_on_omitted_field(self):
+        """
+        A field validator may refuse the model default as an explicit value,
+        while a client that leaves the field out still gets the default (#9310).
+        """
+        class TestSerializer(serializers.ModelSerializer):
+            class Meta:
+                model = ModelDefaultsSentinelModel
+                fields = ('content_type',)
+
+            def validate_content_type(self, value):
+                if value == 'undefined':
+                    raise serializers.ValidationError('May not be set to "undefined".')
+                return value
+
+        serializer = TestSerializer(data={'content_type': 'undefined'})
+        assert not serializer.is_valid()
+
+        serializer = TestSerializer(data={})
+        assert serializer.is_valid(), serializer.errors
+        assert serializer.save().content_type == 'undefined'
