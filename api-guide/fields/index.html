@@ -4881,7 +4881,7 @@ to the desired output.</p>
 <div class="language-text highlight"><pre><span></span><code>&gt;&gt;&gt; instance = DataPoint(label='Example', x_coordinate=1, y_coordinate=2)
 &gt;&gt;&gt; out_serializer = DataPointSerializer(instance)
 &gt;&gt;&gt; out_serializer.data
-ReturnDict([('label', 'Example'), ('coordinates', {'x': 1, 'y': 2})])
+{'label': 'Example', 'coordinates': {'x': 1, 'y': 2}}
 </code></pre></div>
 </li>
 <li>
@@ -4899,9 +4899,7 @@ suitable for updating our target object. With <code>source='*'</code>, the retur
 &gt;&gt;&gt; in_serializer.is_valid()
 True
 &gt;&gt;&gt; in_serializer.validated_data
-OrderedDict([('label', 'Second Example'),
-             ('y_coordinate', 4),
-             ('x_coordinate', 3)])
+{'label': 'Second Example', 'x_coordinate': 3, 'y_coordinate': 4}
 </code></pre></div>
 </li>
 </ul>
@@ -4927,17 +4925,14 @@ approach.</p>
 <p>Serializing:</p>
 <div class="language-text highlight"><pre><span></span><code>&gt;&gt;&gt; out_serializer = DataPointSerializer(instance)
 &gt;&gt;&gt; out_serializer.data
-ReturnDict([('label', 'testing'),
-            ('coordinates', OrderedDict([('x', 1), ('y', 2)]))])
+{'label': 'Example', 'coordinates': {'x': 1, 'y': 2}}
 </code></pre></div>
 <p>Deserializing:</p>
 <div class="language-text highlight"><pre><span></span><code>&gt;&gt;&gt; in_serializer = DataPointSerializer(data=data)
 &gt;&gt;&gt; in_serializer.is_valid()
 True
 &gt;&gt;&gt; in_serializer.validated_data
-OrderedDict([('label', 'still testing'),
-             ('x_coordinate', 3),
-             ('y_coordinate', 4)])
+{'label': 'Second Example', 'x_coordinate': 3, 'y_coordinate': 4}
 </code></pre></div>
 <p>But we also get the built-in validation for free:</p>
 <div class="language-text highlight"><pre><span></span><code>&gt;&gt;&gt; invalid_data = {
@@ -4951,9 +4946,8 @@ OrderedDict([('label', 'still testing'),
 &gt;&gt;&gt; invalid_serializer.is_valid()
 False
 &gt;&gt;&gt; invalid_serializer.errors
-ReturnDict([('coordinates',
-             {'x': ['A valid integer is required.'],
-              'y': ['A valid integer is required.']})])
+{'coordinates': {'x': [ErrorDetail(string='A valid integer is required.', code='invalid')],
+                 'y': [ErrorDetail(string='A valid integer is required.', code='invalid')]}}
 </code></pre></div>
 <p>For this reason, the nested serializer approach would be the first to try. You
 would use the custom field approach when the nested serializer becomes infeasible
