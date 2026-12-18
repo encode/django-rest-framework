@@ -11,6 +11,7 @@ import json  # noqa
 import re
 import sys
 import tempfile
+import uuid
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured, ValidationError
