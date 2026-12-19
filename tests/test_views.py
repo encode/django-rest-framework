@@ -1,10 +1,11 @@
 import copy
 from unittest import mock
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.urls import path
 from django.views.decorators.vary import vary_on_headers
 
-from rest_framework import status
+from rest_framework import authentication, renderers, status, versioning
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.settings import APISettings, api_settings
@@ -174,6 +175,72 @@ class TestCustomExceptionHandler(TestCase):
         expected = 'Error!'
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data == expected
+
+
+class AllowedVersionsQueryParameterVersioning(versioning.QueryParameterVersioning):
+    allowed_versions = ['v1']
+
+
+class VersionedTokenView(APIView):
+    authentication_classes = [authentication.TokenAuthentication]
+    renderer_classes = [renderers.JSONRenderer, renderers.BrowsableAPIRenderer]
+    versioning_class = AllowedVersionsQueryParameterVersioning
+
+    def get(self, request, *args, **kwargs):
+        return Response({'version': request.version})
+
+
+class BrowsableFirstTokenView(APIView):
+    authentication_classes = [authentication.TokenAuthentication]
+    renderer_classes = [renderers.BrowsableAPIRenderer, renderers.JSONRenderer]
+
+    def get(self, request, *args, **kwargs):
+        return Response({})
+
+
+urlpatterns = [
+    path('versioned/', VersionedTokenView.as_view()),
+    path('browsable-first/', BrowsableFirstTokenView.as_view()),
+]
+
+
+@override_settings(ROOT_URLCONF='tests.test_views')
+class TestErrorBeforeAuthentication(TestCase):
+    """
+    An exception raised before authentication has run (here, an invalid
+    version) must not turn into a server error when the error response is
+    rendered by a renderer that accesses `request.user`.
+    """
+    def test_invalid_version_and_invalid_token_browsable_api(self):
+        response = self.client.get(
+            '/versioned/?version=v9',
+            HTTP_ACCEPT='text/html',
+            HTTP_AUTHORIZATION='Token invalid token',
+        )
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert 'Invalid version in query parameter.' in response.content.decode()
+
+    def test_invalid_version_without_credentials_browsable_api(self):
+        response = self.client.get(
+            '/versioned/?version=v9',
+            HTTP_ACCEPT='text/html',
+        )
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    def test_invalid_version_and_invalid_token_json(self):
+        response = self.client.get(
+            '/versioned/?version=v9',
+            HTTP_AUTHORIZATION='Token invalid token',
+        )
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.json() == {'detail': 'Invalid version in query parameter.'}
+
+    def test_unknown_format_and_invalid_token_browsable_api_first(self):
+        response = self.client.get(
+            '/browsable-first/?format=unknown',
+            HTTP_AUTHORIZATION='Token invalid token',
+        )
+        assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 class TestCustomSettings(TestCase):
