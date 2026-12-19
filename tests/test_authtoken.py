@@ -5,12 +5,15 @@ from unittest.mock import patch
 import pytest
 from django.apps import apps
 from django.contrib.admin import site
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, models
 from django.db.models.signals import post_delete
 from django.db.utils import ConnectionDoesNotExist
-from django.test import TestCase, modify_settings, override_settings
+from django.test import (
+    RequestFactory, TestCase, modify_settings, override_settings
+)
+from django.urls import NoReverseMatch, path, reverse
 
 from rest_framework.authtoken.admin import TokenAdmin
 from rest_framework.authtoken.management.commands.drf_create_token import (
@@ -72,6 +75,9 @@ class AuthTokenTests(TestCase):
         class EmailUser(User):
             USERNAME_FIELD = 'email'
             username = None
+
+        self.addCleanup(apps.clear_cache)
+        self.addCleanup(apps.all_models['tests'].pop, 'emailuser', None)
 
         for user_model in (User, EmailUser):
             with (
@@ -368,3 +374,83 @@ class AuthTokenCommandTests(TestCase):
         self.assertIn('Generated token', out.getvalue())
         self.assertIn(self.user.username, out.getvalue())
         self.assertIn(token_saved.key, out.getvalue())
+
+
+urlpatterns = [
+    path('admin/', site.urls),
+]
+
+
+@override_settings(ROOT_URLCONF=__name__)
+class TokenAdminUserDeletePermissionTests(TestCase):
+
+    def setUp(self):
+        self.alice = User.objects.create_user(username='alice', password='password')
+        self.token = Token.objects.create(user=self.alice)
+        self.bob = User.objects.create_user(username='bob', password='password')
+        self.helpdesk = User.objects.create_user(
+            username='helpdesk', password='password', is_staff=True
+        )
+        delete_user = Permission.objects.get(
+            content_type__app_label='auth', codename='delete_user'
+        )
+        self.helpdesk.user_permissions.add(delete_user)
+        self.client.force_login(self.helpdesk)
+
+    def test_deleting_user_with_token_requires_token_delete_permission(self):
+        url = reverse('admin:auth_user_delete', args=(self.alice.pk,))
+        get_response = self.client.get(url)
+        assert get_response.status_code == 200
+        assert 'token' in {str(p).lower() for p in get_response.context['perms_lacking']}
+
+        post_response = self.client.post(url, {'post': 'yes'})
+        assert post_response.status_code == 403
+        assert User.objects.filter(pk=self.alice.pk).exists()
+        assert Token.objects.filter(pk=self.token.pk).exists()
+
+    def test_deleting_user_without_token_succeeds_without_token_permission(self):
+        url = reverse('admin:auth_user_delete', args=(self.bob.pk,))
+        post_response = self.client.post(url, {'post': 'yes'})
+        assert post_response.status_code == 302
+        assert not User.objects.filter(pk=self.bob.pk).exists()
+
+    def test_deleting_user_with_token_succeeds_with_delete_token_permission(self):
+        delete_token = Permission.objects.get(
+            content_type__app_label='authtoken', codename='delete_token'
+        )
+        self.helpdesk.user_permissions.add(delete_token)
+
+        url = reverse('admin:auth_user_delete', args=(self.alice.pk,))
+        post_response = self.client.post(url, {'post': 'yes'})
+        assert post_response.status_code == 302
+        assert not User.objects.filter(pk=self.alice.pk).exists()
+        assert not Token.objects.filter(pk=self.token.pk).exists()
+
+    def test_deleting_user_with_token_succeeds_with_delete_tokenproxy_permission(self):
+        delete_tokenproxy = Permission.objects.get(
+            content_type__app_label='authtoken', codename='delete_tokenproxy'
+        )
+        self.helpdesk.user_permissions.add(delete_tokenproxy)
+
+        url = reverse('admin:auth_user_delete', args=(self.alice.pk,))
+        post_response = self.client.post(url, {'post': 'yes'})
+        assert post_response.status_code == 302
+        assert not User.objects.filter(pk=self.alice.pk).exists()
+        assert not Token.objects.filter(pk=self.token.pk).exists()
+
+    def test_concrete_token_admin_is_hidden_from_index_and_urls(self):
+        superuser = User.objects.create_superuser(
+            username='admin', email='admin@example.com', password='password'
+        )
+        request = RequestFactory().get('/admin/')
+        request.user = superuser
+
+        app_list = site.get_app_list(request, app_label='authtoken')
+        assert len(app_list) == 1
+        models_in_admin = [m['model'] for m in app_list[0]['models']]
+        assert models_in_admin == [TokenProxy]
+
+        with pytest.raises(NoReverseMatch):
+            reverse('admin:authtoken_token_changelist')
+        with pytest.raises(NoReverseMatch):
+            reverse('admin:authtoken_token_change', args=(self.token.key,))
