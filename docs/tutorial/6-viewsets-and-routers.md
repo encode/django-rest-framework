@@ -134,6 +134,8 @@ Registering the ViewSets with the router is similar to providing a urlpattern.  
 
 The `DefaultRouter` class we're using also automatically creates the API root view for us, so we can now delete the `api_root` function from our `views` module.
 
+By default, `DefaultRouter` also adds routes with optional [format suffixes](../api-guide/format-suffixes.md). For example, request `/snippets.json` or `/snippets/1.json` to get a JSON response. The router applies `format_suffix_patterns()` for you, so you can include `router.urls` directly as shown above.
+
 ## Trade-offs between views vs ViewSets
 
 Using ViewSets can be a really useful abstraction.  It helps ensure that URL conventions will be consistent across your API, minimizes the amount of code you need to write, and allows you to concentrate on the interactions and representations your API provides rather than the specifics of the URL conf.
