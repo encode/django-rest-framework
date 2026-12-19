@@ -284,6 +284,18 @@ class PKManyRelatedFieldBulkValidationTests(TestCase):
         }
         assert serializer.errors['targets'][0].code == 'incorrect_type'
 
+    def test_overflowing_pk_error(self):
+        for value in (float('inf'), float('-inf')):
+            serializer = ManyToManySourceSerializer(data={
+                'name': 'source', 'targets': [self.pks[0], value],
+            })
+            with self.assertNumQueries(1):
+                assert not serializer.is_valid()
+            assert serializer.errors == {
+                'targets': [f'Invalid pk "{value}" - object does not exist.'],
+            }
+            assert serializer.errors['targets'][0].code == 'does_not_exist'
+
     def test_queryset_filtering_is_respected(self):
         field = self._field(ManyToManyTarget.objects.exclude(pk=self.pks[1]))
         with pytest.raises(serializers.ValidationError) as exc_info:

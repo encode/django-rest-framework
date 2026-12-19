@@ -646,8 +646,10 @@ class PrimaryKeyManyRelatedField(ManyRelatedField):
                 # below matches the keys returned by `in_bulk()`, exactly as
                 # `queryset.get(pk=value)` would have.
                 lookup_key = model_pk.get_prep_value(value)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError) as exc:
                 try:
+                    if isinstance(exc, OverflowError):
+                        child.fail('does_not_exist', pk_value=value)
                     child.fail(
                         'incorrect_type', data_type=type(value).__name__
                     )
