@@ -264,27 +264,31 @@ class PKManyRelatedFieldBulkValidationTests(TestCase):
         assert [obj.pk for obj in result] == self.pks
 
     def test_does_not_exist_error(self):
-        field = self._field()
         missing = max(self.pks) + 1000
-        with pytest.raises(serializers.ValidationError) as exc_info:
-            field.run_validation([self.pks[0], missing])
-        detail = exc_info.value.detail
-        assert 0 not in detail
-        assert detail[1][0].code == 'does_not_exist'
+        serializer = ManyToManySourceSerializer(data={
+            'name': 'source', 'targets': [self.pks[0], missing],
+        })
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'targets': [f'Invalid pk "{missing}" - object does not exist.'],
+        }
+        assert serializer.errors['targets'][0].code == 'does_not_exist'
 
     def test_incorrect_type_error(self):
-        field = self._field()
-        with pytest.raises(serializers.ValidationError) as exc_info:
-            field.run_validation(['not-a-pk'])
-        assert exc_info.value.detail[0][0].code == 'incorrect_type'
+        serializer = ManyToManySourceSerializer(data={
+            'name': 'source', 'targets': [self.pks[0], 'not-a-pk'],
+        })
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'targets': ['Incorrect type. Expected pk value, received str.'],
+        }
+        assert serializer.errors['targets'][0].code == 'incorrect_type'
 
     def test_queryset_filtering_is_respected(self):
         field = self._field(ManyToManyTarget.objects.exclude(pk=self.pks[1]))
         with pytest.raises(serializers.ValidationError) as exc_info:
             field.run_validation([self.pks[0], self.pks[1]])
-        detail = exc_info.value.detail
-        assert 0 not in detail
-        assert detail[1][0].code == 'does_not_exist'
+        assert exc_info.value.get_codes() == ['does_not_exist']
 
     def test_pk_field_transform_is_applied(self):
         field = serializers.PrimaryKeyRelatedField(
@@ -309,8 +313,8 @@ class PKManyRelatedFieldBulkValidationTests(TestCase):
             child.to_internal_value('true')
         with pytest.raises(serializers.ValidationError) as bulk:
             field.to_internal_value(['true'])
-        assert bulk.value.detail[0] == per_item.value.detail
-        assert 'bool' in str(bulk.value.detail[0])
+        assert bulk.value.detail == per_item.value.detail
+        assert 'bool' in bulk.value.detail[0]
 
     def test_many_related_field_with_non_related_child(self):
         # Plain ManyRelatedField (not the PK many subclass) still validates
@@ -344,27 +348,35 @@ class PKManyRelatedFieldBulkValidationTests(TestCase):
         assert calls == [self.pks[0], self.pks[1]]
         assert [obj.pk for obj in result] == [self.pks[0], self.pks[1]]
 
-    def test_collects_mixed_errors_with_probe_query(self):
+    def test_first_error_follows_input_order(self):
         # in_bulk + one filter(pk__in=...) probe for true misses (2 queries).
         field = self._field()
         missing = max(self.pks) + 1000
         with self.assertNumQueries(2):
             with pytest.raises(serializers.ValidationError) as exc_info:
                 field.run_validation([missing, 'not-a-pk', self.pks[0]])
-        detail = exc_info.value.detail
-        assert detail[0][0].code == 'does_not_exist'
-        assert detail[1][0].code == 'incorrect_type'
-        assert 2 not in detail
+        assert exc_info.value.get_codes() == ['does_not_exist']
+        with pytest.raises(serializers.ValidationError) as exc_info:
+            field.run_validation(['not-a-pk', missing, self.pks[0]])
+        assert exc_info.value.get_codes() == ['incorrect_type']
 
-    def test_duplicate_invalid_pks_report_each_index(self):
+    def test_duplicate_invalid_pks_report_one_error(self):
         field = self._field()
         missing = max(self.pks) + 1000
         with pytest.raises(serializers.ValidationError) as exc_info:
             field.run_validation([missing, self.pks[0], missing])
-        detail = exc_info.value.detail
-        assert detail[0][0].code == 'does_not_exist'
-        assert 1 not in detail
-        assert detail[2][0].code == 'does_not_exist'
+        assert exc_info.value.get_codes() == ['does_not_exist']
+
+    def test_per_item_fallback_reports_first_error(self):
+        field = self._field()
+        missing = max(self.pks) + 1000
+        with patch.object(
+            type(ManyToManyTarget.objects.all()), 'in_bulk', side_effect=TypeError,
+        ):
+            with self.assertNumQueries(1):
+                with pytest.raises(serializers.ValidationError) as exc_info:
+                    field.run_validation(iter([missing, self.pks[0], 'not-a-pk']))
+        assert exc_info.value.get_codes() == ['does_not_exist']
 
     def test_sliced_queryset_materializes_once(self):
         # Real sliced queryset: in_bulk raises; materialize the slice once.
@@ -380,10 +392,7 @@ class PKManyRelatedFieldBulkValidationTests(TestCase):
         assert [obj.pk for obj in result] == allowed_pks
         with pytest.raises(serializers.ValidationError) as exc_info:
             field.run_validation([allowed_pks[0], outside, 'not-a-pk'])
-        detail = exc_info.value.detail
-        assert 0 not in detail
-        assert detail[1][0].code == 'does_not_exist'
-        assert detail[2][0].code == 'incorrect_type'
+        assert exc_info.value.get_codes() == ['does_not_exist']
 
     def test_in_bulk_key_miss_recovers_via_probe(self):
         # Simulate Python key miss after in_bulk (CI collation / prep): empty
@@ -399,11 +408,9 @@ class PKManyRelatedFieldBulkValidationTests(TestCase):
             assert [obj.pk for obj in result] == [self.pks[0]]
             with pytest.raises(serializers.ValidationError) as exc_info:
                 field.run_validation([self.pks[0], missing])
-        detail = exc_info.value.detail
-        assert 0 not in detail
-        assert detail[1][0].code == 'does_not_exist'
+        assert exc_info.value.get_codes() == ['does_not_exist']
 
-    def test_pk_field_validation_error_is_collected(self):
+    def test_pk_field_validation_error_is_preserved(self):
         field = serializers.PrimaryKeyRelatedField(
             queryset=ManyToManyTarget.objects.all(), many=True,
             pk_field=serializers.IntegerField())
@@ -411,9 +418,7 @@ class PKManyRelatedFieldBulkValidationTests(TestCase):
         with self.assertNumQueries(1):
             with pytest.raises(serializers.ValidationError) as exc_info:
                 field.run_validation([self.pks[0], 'not-a-number'])
-        detail = exc_info.value.detail
-        assert 0 not in detail
-        assert 1 in detail
+        assert exc_info.value.get_codes() == ['invalid']
 
 
 @pytest.mark.usefixtures("reset_sequences")

@@ -613,12 +613,13 @@ class PrimaryKeyManyRelatedField(ManyRelatedField):
             self.fail('empty')
 
         # Resolve every pk with a single query instead of one `get()` per item.
-        # Collect per-item errors (incorrect_type / does_not_exist / pk_field)
-        # keyed by index, matching ListField.run_child_validation. Input
-        # ordering and duplicates are preserved.
+        # Track errors by index so the first error in input order can be
+        # raised, even when lookup errors are found after type errors.
         child = self.child_relation
         queryset = child.get_queryset()
         model_pk = queryset.model._meta.pk
+        # Keep the original values for the per-item fallback, even for iterators.
+        data = list(data)
         # Each entry is (idx, lookup_key, value): `value` mirrors the per-item
         # path (post-`pk_field`) and is used for error details, while
         # `lookup_key` is the pk-typed value used to match `in_bulk()` results.
@@ -651,7 +652,7 @@ class PrimaryKeyManyRelatedField(ManyRelatedField):
 
         objects = self._resolve_objects(queryset, entries)
         if objects is None:
-            return self._collecting_per_item(child, data)
+            return super().to_internal_value(data)
 
         resolved = {}
         unmatched = []
@@ -675,16 +676,16 @@ class PrimaryKeyManyRelatedField(ManyRelatedField):
                 )
 
         if errors:
-            raise ValidationError(errors)
+            raise ValidationError(errors[min(errors)])
         return [resolved[idx] for idx, _, _ in entries]
 
     def _resolve_objects(self, queryset, entries):
         """
-        Return {pk: obj} for `entries`, or None to signal collecting per-item.
+        Return {pk: obj} for `entries`, or None to fall back to per-item validation.
 
         Sliced querysets cannot use in_bulk/get; materialize the slice once.
         Other in_bulk TypeErrors (e.g. values()/values_list()) fall back to
-        collecting per-item to_internal_value.
+        ManyRelatedField.to_internal_value.
         """
         lookup_keys = [lookup_key for _, lookup_key, _ in entries]
         try:
@@ -696,18 +697,6 @@ class PrimaryKeyManyRelatedField(ManyRelatedField):
                 except (TypeError, AttributeError):
                     return None
             return None
-
-    def _collecting_per_item(self, child, data):
-        errors = {}
-        result = []
-        for idx, item in enumerate(data):
-            try:
-                result.append(child.to_internal_value(item))
-            except ValidationError as exc:
-                errors[idx] = exc.detail
-        if errors:
-            raise ValidationError(errors)
-        return result
 
     def _recover_unmatched(self, queryset, child, unmatched, resolved, errors):
         """
