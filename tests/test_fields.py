@@ -2294,7 +2294,7 @@ class TestMultipleChoiceField(FieldValues):
 
     def test_dict_input_is_invalid(self):
         # A mapping must not be silently treated as a list of its keys,
-        # matching the behaviour of `ListField`.
+        # matching the behavior of `ListField`.
         with pytest.raises(serializers.ValidationError) as exc_info:
             self.field.run_validation({'aircon': True, 'manual': False})
         assert exc_info.value.detail == [
