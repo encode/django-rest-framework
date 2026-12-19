@@ -642,7 +642,7 @@ class OneToOnePrimaryKeyTests(TestCase):
 class ManyRelatedFieldDictInputTests(TestCase):
     def test_dict_input_is_invalid(self):
         # A mapping must not be silently treated as a list of its keys,
-        # matching the behaviour of `ListField`.
+        # matching the behavior of `ListField`.
         target = ManyToManyTarget.objects.create(name='target-1')
         field = serializers.PrimaryKeyRelatedField(
             queryset=ManyToManyTarget.objects.all(), many=True
