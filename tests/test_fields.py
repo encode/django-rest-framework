@@ -2706,6 +2706,32 @@ class TestDictFieldWithNullChild(FieldValues):
     field = serializers.DictField(child=serializers.CharField(allow_null=True))
 
 
+class TestDictFieldWithDjangoValidationErrors(FieldValues, TestCase):
+    """
+    Values for `DictField` with PrimaryKeyRelatedField over a UUID primary key
+    as child, which raises Django's ValidationError for a malformed UUID.
+    Those errors should be collected per key, like DRF's ValidationErrors.
+    """
+    valid_inputs = []
+    invalid_inputs = [
+        (
+            {'a': 'not-a-valid-uuid', 'b': 'd7364368-d1b3-4455-aaa3-56439b460ca2', 'c': 'some-other-invalid-uuid'},
+            {
+                'a': [exceptions.ErrorDetail(string='“not-a-valid-uuid” is not a valid UUID.', code='invalid')],
+                'b': [
+                    exceptions.ErrorDetail(
+                        string='Invalid pk "d7364368-d1b3-4455-aaa3-56439b460ca2" - object does not exist.',
+                        code='does_not_exist',
+                    )
+                ],
+                'c': [exceptions.ErrorDetail(string='“some-other-invalid-uuid” is not a valid UUID.', code='invalid')],
+            },
+        ),
+    ]
+    outputs = {}
+    field = serializers.DictField(child=serializers.PrimaryKeyRelatedField(queryset=UUIDForeignKeyTarget.objects.all()))
+
+
 class TestUnvalidatedDictField(FieldValues):
     """
     Values for `DictField` with no `child` argument.
