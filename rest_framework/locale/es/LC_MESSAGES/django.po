@@ -383,7 +383,7 @@ msgstr "No se pudo determinar un nombre de archivo."
 
 #: fields.py:1589
 msgid "The submitted file is empty."
-msgstr "El archivo enviado está vació."
+msgstr "El archivo enviado está vacío."
 
 #: fields.py:1590
 #, python-brace-format
@@ -449,11 +449,11 @@ msgstr "Qué campo usar para ordenar los resultados."
 
 #: filters.py:340
 msgid "ascending"
-msgstr "ascendiente"
+msgstr "ascendente"
 
 #: filters.py:341
 msgid "descending"
-msgstr "descendiente"
+msgstr "descendente"
 
 #: pagination.py:171
 msgid "A page number within the paginated result set."
