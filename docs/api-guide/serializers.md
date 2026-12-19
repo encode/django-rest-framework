@@ -1145,10 +1145,10 @@ This would then allow you to do the following:
     >>>         model = User
     >>>         fields = ['id', 'username', 'email']
     >>>
-    >>> print(UserSerializer(user))
+    >>> print(UserSerializer(user).data)
     {'id': 2, 'username': 'jonwatts', 'email': 'jon@example.com'}
     >>>
-    >>> print(UserSerializer(user, fields=('id', 'email')))
+    >>> print(UserSerializer(user, fields=('id', 'email')).data)
     {'id': 2, 'email': 'jon@example.com'}
 
 ### Customizing the default fields
@@ -1250,7 +1250,7 @@ The [drf-pydantic][drf-pydantic] package allows you to use Pydantic with Django 
 [drf-flex-fields]: https://github.com/rsinger86/drf-flex-fields
 [json-form-spec]: https://www.w3.org/TR/html-json-forms/
 [drf-dynamic-fields]: https://github.com/dbrgn/drf-dynamic-fields
-[drf-base64]: https://bitbucket.org/levit_scs/drf_base64
+[drf-base64]: https://pypi.org/project/drf-base64/
 [drf-serializer-extensions]: https://github.com/evenicoulddoit/django-rest-framework-serializer-extensions
 [djangorestframework-queryfields]: https://djangorestframework-queryfields.readthedocs.io/
 [drf-writable-nested]: https://github.com/beda-software/drf-writable-nested

@@ -199,9 +199,15 @@ class RelatedField(Field):
         if cutoff is not None:
             queryset = queryset[:cutoff]
 
-        return {
-            self.to_representation(item): self.display_value(item) for item in queryset
-        }
+        result = {}
+        for item in queryset:
+            value = self.to_representation(item)
+            display = self.display_value(item)
+            try:
+                result[value] = display
+            except TypeError:
+                result[str(value)] = display
+        return result
 
     @property
     def choices(self):
@@ -270,7 +276,7 @@ class PrimaryKeyRelatedField(RelatedField):
             if isinstance(data, bool):
                 raise TypeError
             return queryset.get(pk=data)
-        except ObjectDoesNotExist:
+        except (ObjectDoesNotExist, OverflowError):
             self.fail('does_not_exist', pk_value=data)
         except (TypeError, ValueError):
             self.fail('incorrect_type', data_type=type(data).__name__)
@@ -468,7 +474,7 @@ class SlugRelatedField(RelatedField):
         queryset = self.get_queryset()
         try:
             return queryset.get(**{self.slug_field: data})
-        except ObjectDoesNotExist:
+        except (ObjectDoesNotExist, OverflowError):
             self.fail('does_not_exist', slug_name=self.slug_field, value=smart_str(data))
         except (TypeError, ValueError):
             self.fail('invalid')
