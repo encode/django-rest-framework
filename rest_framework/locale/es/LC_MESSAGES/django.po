@@ -180,17 +180,15 @@ msgstr "Debe ser un booleano válido."
 
 #: fields.py:729
 msgid "Unknown"
-msgstr ""
+msgstr "Desconocido"
 
 #: fields.py:730
 msgid "Yes"
-msgstr ""
+msgstr "Sí"
 
 #: fields.py:731
-#, fuzzy
-#| msgid "None"
 msgid "No"
-msgstr "Ninguno"
+msgstr "No"
 
 #: fields.py:740
 msgid "Not a valid string."
@@ -265,8 +263,6 @@ msgid "String value too large."
 msgstr "Cadena demasiado larga."
 
 #: fields.py:943
-#, fuzzy
-#| msgid "A valid integer is required."
 msgid "A valid biginteger is required."
 msgstr "Introduzca un número entero válido."
 
@@ -276,7 +272,7 @@ msgstr "Se requiere un número válido."
 
 #: fields.py:968
 msgid "Integer value too large to convert to float"
-msgstr ""
+msgstr "El número entero es demasiado grande para convertirlo a float"
 
 #: fields.py:1011
 #, python-brace-format
@@ -345,7 +341,7 @@ msgstr ""
 #: fields.py:1393
 #, python-brace-format
 msgid "The number of days must be between {min_days} and {max_days}."
-msgstr ""
+msgstr "El número de días debe estar entre {min_days} y {max_days}."
 
 #: fields.py:1460 fields.py:1520
 #, python-brace-format
@@ -555,31 +551,31 @@ msgstr "Filtros"
 
 #: templates/rest_framework/base.html:38
 msgid "navbar"
-msgstr ""
+msgstr "barra de navegación"
 
 #: templates/rest_framework/base.html:76
 msgid "content"
-msgstr ""
+msgstr "contenido"
 
 #: templates/rest_framework/base.html:79
 msgid "request form"
-msgstr ""
+msgstr "formulario de solicitud"
 
 #: templates/rest_framework/base.html:90
 msgid "Toggle format dropdown"
-msgstr ""
+msgstr "Mostrar u ocultar el menú de formatos"
 
 #: templates/rest_framework/base.html:157
 msgid "main content"
-msgstr ""
+msgstr "contenido principal"
 
 #: templates/rest_framework/base.html:173
 msgid "request info"
-msgstr ""
+msgstr "información de la solicitud"
 
 #: templates/rest_framework/base.html:177
 msgid "response info"
-msgstr ""
+msgstr "información de la respuesta"
 
 #: templates/rest_framework/horizontal/radio.html:4
 #: templates/rest_framework/inline/radio.html:3
@@ -605,7 +601,7 @@ msgstr "Los campos {field_names} deben formar un conjunto único."
 #: validators.py:281
 #, python-brace-format
 msgid "Surrogate characters are not allowed: U+{code_point:X}."
-msgstr ""
+msgstr "No se permiten caracteres sustitutos: U+{code_point:X}."
 
 #: validators.py:372
 #, python-brace-format
