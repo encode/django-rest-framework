@@ -2845,12 +2845,15 @@ class MethodOverrideMiddleware:
 <h2 id="url-based-accept-headers">URL based accept headers<a class="headerlink" href="#url-based-accept-headers" title="Permanent link">&para;</a></h2>
 <p>Until version 3.3.0 REST framework included built-in support for <code>?accept=application/json</code> style URL parameters, which would allow the <code>Accept</code> header to be overridden.</p>
 <p>Since the introduction of the content negotiation API this behavior is no longer included in core, but may be added using a custom content negotiation class, if needed.</p>
-<p>For example:</p>
-<div class="language-text highlight"><pre><span></span><code>class AcceptQueryParamOverride()
+<p>For example, this class accepts <code>?accept=application/json</code> or <code>?accept=text/html</code> and falls back to the request's <code>Accept</code> header for other values:</p>
+<div class="language-text highlight"><pre><span></span><code>from rest_framework.negotiation import DefaultContentNegotiation
+
+class AcceptQueryParamOverride(DefaultContentNegotiation):
     def get_accept_list(self, request):
-       header = request.META.get('HTTP_ACCEPT', '*/*')
-       header = request.query_params.get('_accept', header)
-       return [token.strip() for token in header.split(',')]
+        media_type = request.query_params.get('accept')
+        if media_type in ('application/json', 'text/html'):
+            return [media_type]
+        return super().get_accept_list(request)
 </code></pre></div>
 <h2 id="doesnt-html5-support-put-and-delete-forms">Doesn't HTML5 support PUT and DELETE forms?<a class="headerlink" href="#doesnt-html5-support-put-and-delete-forms" title="Permanent link">&para;</a></h2>
 <p>Nope.  It was at one point intended to support <code>PUT</code> and <code>DELETE</code> forms, but
