@@ -4723,7 +4723,7 @@ serializer = CommentSerializer(comment, data=data)
     def save(self):
         email = self.validated_data['email']
         message = self.validated_data['message']
-        send_email(from=email, message=message)
+        send_email(from_email=email, message=message)
 </code></pre></div>
 <p>Note that in the case above we're now having to access the serializer <code>.validated_data</code> property directly.</p>
 <h3 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h3>
