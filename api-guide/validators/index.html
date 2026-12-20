@@ -3416,7 +3416,7 @@ explicitly, rather than relying on the default serializer classes that
 by specifying an empty list for the serializer <code>Meta.validators</code> attribute.</p>
 <h3 id="optional-fields">Optional fields<a class="headerlink" href="#optional-fields" title="Permanent link">&para;</a></h3>
 <p>By default "unique together" validation enforces that all fields be
-<code>required=True</code>. In some cases, you might want to explicit apply
+<code>required=True</code>. In some cases, you might want to explicitly apply
 <code>required=False</code> to one of the fields, in which case the desired behavior
 of the validation is ambiguous.</p>
 <p>In this case you will typically need to exclude the validator from the
@@ -3426,8 +3426,10 @@ in the <code>.validate()</code> method, or else in the view.</p>
 <div class="language-text highlight"><pre><span></span><code>class BillingRecordSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         # Apply custom validation either here, or in the view.
+        return attrs
 
     class Meta:
+        model = BillingRecord
         fields = ['client', 'date', 'amount']
         extra_kwargs = {'client': {'required': False}}
         validators = []  # Remove a default "unique together" constraint.
