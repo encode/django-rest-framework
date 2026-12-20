@@ -458,6 +458,12 @@ More information can be found in the [Documentation](https://django-rest-durin.r
 
 More information can be found in the [Documentation](https://django-pyoidc.readthedocs.io/latest/index.html).
 
+### drf-paymos-auth
+
+[drf-paymos-auth][drf-paymos-auth] provides `BaseAuthentication`, `BasePermission`, replay-protected webhook views, and RFC 9457 `ProblemDetails` responses for verifying HMAC-SHA256 `X-Webhook-Signature` requests from Paymos over raw WSGI and ASGI bodies with dual-secret rotation.
+
+More information can be found in the [Documentation](https://paymos.io/docs/webhooks/verify).
+
 [cite]: https://jacobian.org/writing/rest-worst-practices/
 [http401]: https://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html#sec10.4.2
 [http403]: https://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html#sec10.4.4
@@ -497,3 +503,4 @@ More information can be found in the [Documentation](https://django-pyoidc.readt
 [login-required-middleware]: https://docs.djangoproject.com/en/stable/ref/middleware/#django.contrib.auth.middleware.LoginRequiredMiddleware
 [django-pyoidc]: https://github.com/makinacorpus/django_pyoidc
 [drf-auth-kit]: https://github.com/huynguyengl99/drf-auth-kit
+[drf-paymos-auth]: https://github.com/Paymos-labs/drf-paymos-auth
