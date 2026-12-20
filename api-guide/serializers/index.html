@@ -4829,7 +4829,7 @@ class GameRecord(serializers.Serializer):
 <p>When passing an initial object or queryset to a serializer instance, the object will be made available as <code>.instance</code>. If no initial object is passed then the <code>.instance</code> attribute will be <code>None</code>.</p>
 <p>When passing data to a serializer instance, the unmodified data will be made available as <code>.initial_data</code>. If the <code>data</code> keyword argument is not passed then the <code>.initial_data</code> attribute will not exist.</p>
 <h3 id="partial-updates">Partial updates<a class="headerlink" href="#partial-updates" title="Permanent link">&para;</a></h3>
-<p>By default, serializers must be passed values for all required fields or they will raise validation errors. You can use the <code>partial</code> argument in order to allow partial updates.</p>
+<p>By default, serializers must be passed values for all required fields or they will raise validation errors. You can use the <code>partial</code> argument in order to allow partial updates. When <code>partial=True</code>, the <code>required</code> option is not enforced, so only the fields present in the input are validated. Note that <code>required</code> only concerns whether a field is present in the input; whether <code>None</code> or an empty string is accepted is controlled by <code>allow_null</code> and <code>allow_blank</code>.</p>
 <div class="language-text highlight"><pre><span></span><code># Update `comment` with partial data
 serializer = CommentSerializer(comment, data={'content': 'foo bar'}, partial=True)
 </code></pre></div>
