@@ -46,6 +46,10 @@ Defaults to `True`. If you're using [Model Serializer](https://www.django-rest-f
 
 If set, this gives the default value that will be used for the field if no input value is supplied. If not set the default behavior is to not populate the attribute at all.
 
+A model default is not the same as a serializer field default. For example, consider a writable `SmallIntegerField` named `status` with choices, a model default, and no uniqueness constraint. A `ModelSerializer` generates an optional `ChoiceField` for it. If the field is omitted from a JSON create request, it is absent from `validated_data`; Django applies the model default when the object is created. REST framework's built-in OpenAPI schema lists the choices but does not include that default.
+
+To supply a default during deserialization and include it in the generated schema, set a non-null, constant `default` on the serializer field, for example with `extra_kwargs = {'status': {'default': 1}}` on the serializer's `Meta` class.
+
 The `default` is not applied during partial update operations. In the partial update case only fields that are provided in the incoming data will have a validated value returned.
 
 May be set to a function or other callable, in which case the value will be evaluated each time it is used. When called, it will receive no arguments. If the callable has a `requires_context = True` attribute, then the serializer field will be passed as an argument.
