@@ -566,7 +566,10 @@ class Field:
                     raise
                 errors.extend(exc.detail)
             except DjangoValidationError as exc:
-                errors.extend(get_error_detail(exc))
+                detail = get_error_detail(exc)
+                if isinstance(detail, dict):
+                    raise ValidationError(detail)
+                errors.extend(detail)
         if errors:
             raise ValidationError(errors)
 

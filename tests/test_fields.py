@@ -3045,3 +3045,21 @@ class TestValidationErrorCode:
                 ),
             ]
         }
+
+    def test_validationerror_code_with_dict_from_meta_validator(self):
+        message = 'Price cannot be negative.'
+
+        def check_price(attrs):
+            raise DjangoValidationError({
+                'price': DjangoValidationError(message, code='exc_code'),
+            })
+
+        class ExampleSerializer(serializers.Serializer):
+
+            class Meta:
+                validators = [check_price]
+
+        serializer = ExampleSerializer(data={})
+        serializer.is_valid()
+        assert serializer.errors == {'price': [message]}
+        assert serializer.errors['price'][0].code == 'exc_code'
