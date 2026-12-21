@@ -1310,6 +1310,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#clearing-a-to-many-relationship-on-partial-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clearing a to-many relationship on partial update
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#manytomanyfields-with-a-through-model" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3142,6 +3153,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#clearing-a-to-many-relationship-on-partial-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clearing a to-many relationship on partial update
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#manytomanyfields-with-a-through-model" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3757,6 +3779,11 @@ class Note(models.Model):
 </code></pre></div>
 <p>Note that reverse generic keys, expressed using the <code>GenericRelation</code> field, can be serialized using the regular relational field types, since the type of the target in the relationship is always known.</p>
 <p>For more information see <a href="https://docs.djangoproject.com/en/stable/ref/contrib/contenttypes/#id1">the Django documentation on generic relations</a>.</p>
+<h3 id="clearing-a-to-many-relationship-on-partial-update">Clearing a to-many relationship on partial update<a class="headerlink" href="#clearing-a-to-many-relationship-on-partial-update" title="Permanent link">&para;</a></h3>
+<p>In a multipart <code>PATCH</code> request, omitting a writable to-many relationship leaves it unchanged. A multipart form has no empty-list value for the field. Sending an empty string or the text <code>[]</code> under the field name supplies a value, not an empty list.</p>
+<p>If the view accepts <a href="../parsers/#jsonparser">JSON</a> and the relationship allows an empty list, use <code>Content-Type: application/json</code> and send the field as an empty array. For example, to clear a <code>members</code> relationship:</p>
+<div class="language-text highlight"><pre><span></span><code>{"members": []}
+</code></pre></div>
 <h3 id="manytomanyfields-with-a-through-model">ManyToManyFields with a Through Model<a class="headerlink" href="#manytomanyfields-with-a-through-model" title="Permanent link">&para;</a></h3>
 <p>By default, relational fields that target a <code>ManyToManyField</code> with a
 <code>through</code> model specified are set to read-only.</p>
