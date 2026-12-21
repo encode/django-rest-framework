@@ -24,6 +24,6 @@ jobs:
       - run: git fetch --no-tags --prune --depth=1 origin gh-pages
       - uses: actions/setup-python@v7.1.0
         with:
-          python-version: 3.x
+          python-version: '3.14'
       - run: pip install --group docs
       - run: mkdocs gh-deploy

@@ -30,7 +30,7 @@ Some reasons you might want to use REST framework:
 
 # Requirements
 
-* Python 3.10+
+* Python 3.11+
 * Django 5.2, 6.0, 6.1
 
 We **highly recommend** and only officially support the latest patch release of

@@ -1209,7 +1209,7 @@ class DateTimeField(Field):
                 self.fail('make_aware', timezone=field_timezone)
             return dt
         elif (field_timezone is None) and timezone.is_aware(value):
-            return timezone.make_naive(value, datetime.timezone.utc)
+            return timezone.make_naive(value, datetime.UTC)
         return value
 
     def default_timezone(self):
