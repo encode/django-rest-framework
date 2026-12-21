@@ -1737,12 +1737,36 @@ class TestTZWithDateTimeField(FieldValues):
             '2016-12-19T10:00:00+05:30': datetime.datetime(2016, 12, 19, 10, tzinfo=kolkata),
             datetime.datetime(2016, 12, 19, 10): datetime.datetime(2016, 12, 19, 10, tzinfo=kolkata),
         }
-        cls.invalid_inputs = {}
+        cls.invalid_inputs = {
+            '0001-01-01T00:00:00': ['Datetime value out of range.'],
+            datetime.datetime(1, 1, 1): ['Datetime value out of range.'],
+        }
         cls.outputs = {
             datetime.datetime(2016, 12, 19, 10): '2016-12-19T10:00:00+05:30',
             datetime.datetime(2016, 12, 19, 4, 30, tzinfo=utc): '2016-12-19T10:00:00+05:30',
         }
         cls.field = serializers.DateTimeField(default_timezone=kolkata)
+
+
+class TestTZBehindUTCWithDateTimeField(FieldValues):
+    """
+    Valid and invalid values for `DateTimeField` in a timezone behind UTC.
+    """
+    @classmethod
+    def setup_class(cls):
+        new_york = ZoneInfo('America/New_York')
+
+        cls.valid_inputs = {
+            '2016-12-19T10:00:00': datetime.datetime(2016, 12, 19, 10, tzinfo=new_york),
+        }
+        cls.invalid_inputs = {
+            '9999-12-31T23:59:59': ['Datetime value out of range.'],
+            datetime.datetime(9999, 12, 31, 23, 59, 59): ['Datetime value out of range.'],
+        }
+        cls.outputs = {
+            datetime.datetime(2016, 12, 19, 10): '2016-12-19T10:00:00-05:00',
+        }
+        cls.field = serializers.DateTimeField(default_timezone=new_york)
 
 
 @override_settings(TIME_ZONE='UTC', USE_TZ=True)
