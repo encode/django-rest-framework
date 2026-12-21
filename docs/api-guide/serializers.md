@@ -143,7 +143,7 @@ For example:
         def save(self):
             email = self.validated_data['email']
             message = self.validated_data['message']
-            send_email(from=email, message=message)
+            send_email(from_email=email, message=message)
 
 Note that in the case above we're now having to access the serializer `.validated_data` property directly.
 
@@ -274,7 +274,7 @@ When passing data to a serializer instance, the unmodified data will be made ava
 
 ### Partial updates
 
-By default, serializers must be passed values for all required fields or they will raise validation errors. You can use the `partial` argument in order to allow partial updates.
+By default, serializers must be passed values for all required fields or they will raise validation errors. You can use the `partial` argument in order to allow partial updates. When `partial=True`, the `required` option is not enforced, so only the fields present in the input are validated. Note that `required` only concerns whether a field is present in the input; whether `None` or an empty string is accepted is controlled by `allow_null` and `allow_blank`.
 
     # Update `comment` with partial data
     serializer = CommentSerializer(comment, data={'content': 'foo bar'}, partial=True)
@@ -1145,10 +1145,10 @@ This would then allow you to do the following:
     >>>         model = User
     >>>         fields = ['id', 'username', 'email']
     >>>
-    >>> print(UserSerializer(user))
+    >>> print(UserSerializer(user).data)
     {'id': 2, 'username': 'jonwatts', 'email': 'jon@example.com'}
     >>>
-    >>> print(UserSerializer(user, fields=('id', 'email')))
+    >>> print(UserSerializer(user, fields=('id', 'email')).data)
     {'id': 2, 'email': 'jon@example.com'}
 
 ### Customizing the default fields

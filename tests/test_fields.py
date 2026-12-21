@@ -26,7 +26,7 @@ from rest_framework.fields import (
 from rest_framework.utils import json
 from tests.models import UUIDForeignKeyTarget
 
-utc = datetime.timezone.utc
+utc = datetime.UTC
 
 # Tests for helper functions.
 # ---------------------------
@@ -862,6 +862,24 @@ class TestNullableBooleanField(TestBooleanField):
         'other': True
     }
     field = serializers.BooleanField(allow_null=True)
+
+    @pytest.mark.parametrize(
+        'input_value,output_value',
+        [
+            ('', None),
+            ('True', True),
+            ('False', False),
+        ]
+    )
+    def test_nullable_boolean_html(self, input_value, output_value):
+        class TestSerializer(serializers.Serializer):
+            bool_field = serializers.BooleanField(allow_null=True)
+
+        data = QueryDict(mutable=True)
+        data.update({'bool_field': input_value})
+        serializer = TestSerializer(data=data)
+        assert serializer.is_valid()
+        assert serializer.validated_data['bool_field'] is output_value
 
 
 # String types...
@@ -1719,12 +1737,36 @@ class TestTZWithDateTimeField(FieldValues):
             '2016-12-19T10:00:00+05:30': datetime.datetime(2016, 12, 19, 10, tzinfo=kolkata),
             datetime.datetime(2016, 12, 19, 10): datetime.datetime(2016, 12, 19, 10, tzinfo=kolkata),
         }
-        cls.invalid_inputs = {}
+        cls.invalid_inputs = {
+            '0001-01-01T00:00:00': ['Datetime value out of range.'],
+            datetime.datetime(1, 1, 1): ['Datetime value out of range.'],
+        }
         cls.outputs = {
             datetime.datetime(2016, 12, 19, 10): '2016-12-19T10:00:00+05:30',
             datetime.datetime(2016, 12, 19, 4, 30, tzinfo=utc): '2016-12-19T10:00:00+05:30',
         }
         cls.field = serializers.DateTimeField(default_timezone=kolkata)
+
+
+class TestTZBehindUTCWithDateTimeField(FieldValues):
+    """
+    Valid and invalid values for `DateTimeField` in a timezone behind UTC.
+    """
+    @classmethod
+    def setup_class(cls):
+        new_york = ZoneInfo('America/New_York')
+
+        cls.valid_inputs = {
+            '2016-12-19T10:00:00': datetime.datetime(2016, 12, 19, 10, tzinfo=new_york),
+        }
+        cls.invalid_inputs = {
+            '9999-12-31T23:59:59': ['Datetime value out of range.'],
+            datetime.datetime(9999, 12, 31, 23, 59, 59): ['Datetime value out of range.'],
+        }
+        cls.outputs = {
+            datetime.datetime(2016, 12, 19, 10): '2016-12-19T10:00:00-05:00',
+        }
+        cls.field = serializers.DateTimeField(default_timezone=new_york)
 
 
 @override_settings(TIME_ZONE='UTC', USE_TZ=True)
