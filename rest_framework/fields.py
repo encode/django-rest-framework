@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from enum import Enum
 
 from django.conf import settings
+from django.core.exceptions import NON_FIELD_ERRORS as DJANGO_NON_FIELD_ERRORS
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import (
@@ -568,6 +569,9 @@ class Field:
             except DjangoValidationError as exc:
                 detail = get_error_detail(exc)
                 if isinstance(detail, dict):
+                    if DJANGO_NON_FIELD_ERRORS in detail:
+                        non_field_errors = detail.pop(DJANGO_NON_FIELD_ERRORS)
+                        detail.setdefault(api_settings.NON_FIELD_ERRORS_KEY, []).extend(non_field_errors)
                     raise ValidationError(detail)
                 errors.extend(detail)
         if errors:

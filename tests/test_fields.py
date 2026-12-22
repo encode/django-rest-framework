@@ -11,6 +11,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.core.exceptions import NON_FIELD_ERRORS as DJANGO_NON_FIELD_ERRORS
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import IntegerChoices, TextChoices
 from django.http import QueryDict
@@ -23,6 +24,7 @@ from rest_framework.fields import (
     BuiltinSignatureError, DjangoImageField, SkipField, empty,
     is_simple_callable
 )
+from rest_framework.settings import api_settings
 from rest_framework.utils import json
 from tests.models import UUIDForeignKeyTarget
 
@@ -3075,3 +3077,24 @@ class TestValidationErrorCode:
         serializer.is_valid()
         assert serializer.errors == {'price': [message]}
         assert serializer.errors['price'][0].code == 'exc_code'
+
+    def test_django_non_field_errors_are_merged_with_existing_errors(self):
+        existing_message = 'Existing error'
+        django_message = 'Django error'
+
+        def check_dates(attrs):
+            raise DjangoValidationError({
+                api_settings.NON_FIELD_ERRORS_KEY: existing_message,
+                DJANGO_NON_FIELD_ERRORS: django_message,
+            })
+
+        class ExampleSerializer(serializers.Serializer):
+
+            class Meta:
+                validators = [check_dates]
+
+        serializer = ExampleSerializer(data={})
+        serializer.is_valid()
+        assert serializer.errors == {
+            api_settings.NON_FIELD_ERRORS_KEY: [existing_message, django_message],
+        }
