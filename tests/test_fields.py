@@ -2319,6 +2319,15 @@ class TestMultipleChoiceField(FieldValues):
         field.partial = True
         assert field.get_value(QueryDict('')) == rest_framework.fields.empty
 
+    def test_dict_input_is_invalid(self):
+        # A mapping must not be silently treated as a list of its keys,
+        # matching the behavior of `ListField`.
+        with pytest.raises(serializers.ValidationError) as exc_info:
+            self.field.run_validation({'aircon': True, 'manual': False})
+        assert exc_info.value.detail == [
+            'Expected a list of items but got type "dict".'
+        ]
+
     def test_valid_inputs_is_json_serializable(self):
         for input_value, _ in get_items(self.valid_inputs):
             validated = self.field.run_validation(input_value)
