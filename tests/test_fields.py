@@ -1085,7 +1085,9 @@ class TestIPAddressField(FieldValues):
         '192.168.33.255': '192.168.33.255',
         '2001:0db8:85a3:0042:1000:8a2e:0370:7334': '2001:db8:85a3:42:1000:8a2e:370:7334',
         '2001:cdba:0:0:0:0:3257:9652': '2001:cdba::3257:9652',
-        '2001:cdba::3257:9652': '2001:cdba::3257:9652'
+        '2001:cdba::3257:9652': '2001:cdba::3257:9652',
+        ' 127.0.0.1 ': '127.0.0.1',
+        ' 2001:cdba::3257:9652 ': '2001:cdba::3257:9652',
     }
     invalid_inputs = {
         '127001': ['Enter a valid IPv4 or IPv6 address.'],
@@ -1121,7 +1123,8 @@ class TestIPv6AddressField(FieldValues):
     valid_inputs = {
         '2001:0db8:85a3:0042:1000:8a2e:0370:7334': '2001:db8:85a3:42:1000:8a2e:370:7334',
         '2001:cdba:0:0:0:0:3257:9652': '2001:cdba::3257:9652',
-        '2001:cdba::3257:9652': '2001:cdba::3257:9652'
+        '2001:cdba::3257:9652': '2001:cdba::3257:9652',
+        '2001:cdba::3257:9652\n': '2001:cdba::3257:9652',
     }
     invalid_inputs = {
         '2001:::9652': ['Enter a valid IPv4 or IPv6 address.'],
@@ -2315,6 +2318,15 @@ class TestMultipleChoiceField(FieldValues):
         assert field.get_value(QueryDict('')) == []
         field.partial = True
         assert field.get_value(QueryDict('')) == rest_framework.fields.empty
+
+    def test_dict_input_is_invalid(self):
+        # A mapping must not be silently treated as a list of its keys,
+        # matching the behavior of `ListField`.
+        with pytest.raises(serializers.ValidationError) as exc_info:
+            self.field.run_validation({'aircon': True, 'manual': False})
+        assert exc_info.value.detail == [
+            'Expected a list of items but got type "dict".'
+        ]
 
     def test_valid_inputs_is_json_serializable(self):
         for input_value, _ in get_items(self.valid_inputs):
