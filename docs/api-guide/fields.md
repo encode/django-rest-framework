@@ -34,7 +34,8 @@ Defaults to `False`
 
 ### `required`
 
-Normally an error will be raised if a field is not supplied during deserialization.
+Normally an error will be raised if a field is not supplied during deserialization (when creating an instance or performing a full update).
+When the serializer is used with `partial=True`, for example on a `PATCH` request, `required` is not enforced and only the fields present in the input are validated.
 Set to false if this field is not required to be present during deserialization.
 
 Setting this to `False` also allows the object attribute or dictionary key to be omitted from output when serializing the instance. If the key is not present it will simply not be included in the output representation.

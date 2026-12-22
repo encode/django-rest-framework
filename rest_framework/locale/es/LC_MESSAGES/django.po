@@ -15,7 +15,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Django REST framework\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 08:16+0000\n"
+"POT-Creation-Date: 2026-12-19 21:00+0000\n"
 "PO-Revision-Date: 2025-05-19 00:05+1000\n"
 "Last-Translator: Xavier Ordoquy <xordoquy@linovia.com>\n"
 "Language-Team: Spanish (http://www.transifex.com/django-rest-framework-1/"
@@ -178,33 +178,45 @@ msgstr "Este campo no puede ser nulo."
 msgid "Must be a valid boolean."
 msgstr "Debe ser un booleano válido."
 
-#: fields.py:732
+#: fields.py:729
+msgid "Unknown"
+msgstr "Desconocido"
+
+#: fields.py:730
+msgid "Yes"
+msgstr "Sí"
+
+#: fields.py:731
+msgid "No"
+msgstr "No"
+
+#: fields.py:740
 msgid "Not a valid string."
 msgstr "No es una cadena válida."
 
-#: fields.py:733
+#: fields.py:741
 msgid "This field may not be blank."
 msgstr "Este campo no puede estar en blanco."
 
-#: fields.py:734 fields.py:1971
+#: fields.py:742 fields.py:1979
 #, python-brace-format
 msgid "Ensure this field has no more than {max_length} characters."
 msgstr "Asegúrese de que este campo no tenga más de {max_length} caracteres."
 
-#: fields.py:735
+#: fields.py:743
 #, python-brace-format
 msgid "Ensure this field has at least {min_length} characters."
 msgstr "Asegúrese de que este campo tenga al menos {min_length} caracteres."
 
-#: fields.py:782
+#: fields.py:790
 msgid "Enter a valid email address."
 msgstr "Introduzca una dirección de correo electrónico válida."
 
-#: fields.py:793
+#: fields.py:801
 msgid "This value does not match the required pattern."
 msgstr "Este valor no coincide con el patrón requerido."
 
-#: fields.py:804
+#: fields.py:812
 msgid ""
 "Enter a valid \"slug\" consisting of letters, numbers, underscores or "
 "hyphens."
@@ -212,7 +224,7 @@ msgstr ""
 "Introduzca un \"slug\" válido consistente en letras, números, guiones o "
 "guiones bajos."
 
-#: fields.py:805
+#: fields.py:813
 msgid ""
 "Enter a valid \"slug\" consisting of Unicode letters, numbers, underscores, "
 "or hyphens."
@@ -220,61 +232,59 @@ msgstr ""
 "Introduzca un “slug” válido compuesto por letras Unicode, números, guiones "
 "bajos o medios."
 
-#: fields.py:820
+#: fields.py:828
 msgid "Enter a valid URL."
 msgstr "Introduzca una URL válida."
 
-#: fields.py:833
+#: fields.py:841
 msgid "Must be a valid UUID."
 msgstr "Debe ser un UUID válido."
 
-#: fields.py:869
+#: fields.py:877
 msgid "Enter a valid IPv4 or IPv6 address."
 msgstr "Introduzca una dirección IPv4 o IPv6 válida."
 
-#: fields.py:897
+#: fields.py:905
 msgid "A valid integer is required."
 msgstr "Introduzca un número entero válido."
 
-#: fields.py:898 fields.py:936 fields.py:957 fields.py:1001 fields.py:1383
+#: fields.py:906 fields.py:944 fields.py:965 fields.py:1009 fields.py:1391
 #, python-brace-format
 msgid "Ensure this value is less than or equal to {max_value}."
 msgstr "Asegúrese de que este valor es menor o igual a {max_value}."
 
-#: fields.py:899 fields.py:937 fields.py:958 fields.py:1002 fields.py:1384
+#: fields.py:907 fields.py:945 fields.py:966 fields.py:1010 fields.py:1392
 #, python-brace-format
 msgid "Ensure this value is greater than or equal to {min_value}."
 msgstr "Asegúrese de que este valor es mayor o igual a {min_value}."
 
-#: fields.py:900 fields.py:938 fields.py:959 fields.py:1006
+#: fields.py:908 fields.py:946 fields.py:967 fields.py:1014
 msgid "String value too large."
 msgstr "Cadena demasiado larga."
 
-#: fields.py:935
-#, fuzzy
-#| msgid "A valid integer is required."
+#: fields.py:943
 msgid "A valid biginteger is required."
 msgstr "Introduzca un número entero válido."
 
-#: fields.py:956 fields.py:1000
+#: fields.py:964 fields.py:1008
 msgid "A valid number is required."
 msgstr "Se requiere un número válido."
 
-#: fields.py:960
+#: fields.py:968
 msgid "Integer value too large to convert to float"
-msgstr ""
+msgstr "El número entero es demasiado grande para convertirlo a float"
 
-#: fields.py:1003
+#: fields.py:1011
 #, python-brace-format
 msgid "Ensure that there are no more than {max_digits} digits in total."
 msgstr "Asegúrese de que no haya más de {max_digits} dígitos en total."
 
-#: fields.py:1004
+#: fields.py:1012
 #, python-brace-format
 msgid "Ensure that there are no more than {max_decimal_places} decimal places."
 msgstr "Asegúrese de que no haya más de {max_decimal_places} decimales."
 
-#: fields.py:1005
+#: fields.py:1013
 #, python-brace-format
 msgid ""
 "Ensure that there are no more than {max_whole_digits} digits before the "
@@ -283,99 +293,99 @@ msgstr ""
 "Asegúrese de que no haya más de {max_whole_digits} dígitos en la parte "
 "entera."
 
-#: fields.py:1168
+#: fields.py:1176
 #, python-brace-format
 msgid "Datetime has wrong format. Use one of these formats instead: {format}."
 msgstr ""
 "Fecha/hora con formato erróneo. Use uno de los siguientes formatos en su "
 "lugar: {format}."
 
-#: fields.py:1169
+#: fields.py:1177
 msgid "Expected a datetime but got a date."
 msgstr "Se esperaba un fecha/hora en vez de una fecha."
 
-#: fields.py:1170
+#: fields.py:1178
 #, python-brace-format
 msgid "Invalid datetime for the timezone \"{timezone}\"."
 msgstr "Fecha y hora inválida para la zona horaria \"{timezone}\"."
 
-#: fields.py:1171
+#: fields.py:1179
 msgid "Datetime value out of range."
 msgstr "Valor de fecha y hora fuera de rango."
 
-#: fields.py:1253
+#: fields.py:1261
 #, python-brace-format
 msgid "Date has wrong format. Use one of these formats instead: {format}."
 msgstr ""
 "Fecha con formato erróneo. Use uno de los siguientes formatos en su lugar: "
 "{format}."
 
-#: fields.py:1254
+#: fields.py:1262
 msgid "Expected a date but got a datetime."
 msgstr "Se esperaba una fecha en vez de una fecha/hora."
 
-#: fields.py:1320
+#: fields.py:1328
 #, python-brace-format
 msgid "Time has wrong format. Use one of these formats instead: {format}."
 msgstr ""
 "Hora con formato erróneo. Use uno de los siguientes formatos en su lugar: "
 "{format}."
 
-#: fields.py:1382
+#: fields.py:1390
 #, python-brace-format
 msgid "Duration has wrong format. Use one of these formats instead: {format}."
 msgstr ""
 "Duración con formato erróneo. Use uno de los siguientes formatos en su "
 "lugar: {format}."
 
-#: fields.py:1385
+#: fields.py:1393
 #, python-brace-format
 msgid "The number of days must be between {min_days} and {max_days}."
-msgstr ""
+msgstr "El número de días debe estar entre {min_days} y {max_days}."
 
-#: fields.py:1452 fields.py:1512
+#: fields.py:1460 fields.py:1520
 #, python-brace-format
 msgid "\"{input}\" is not a valid choice."
 msgstr "\"{input}\" no es una elección válida."
 
-#: fields.py:1455
+#: fields.py:1463
 #, python-brace-format
 msgid "More than {count} items..."
 msgstr "Más de {count} elementos..."
 
-#: fields.py:1513 fields.py:1667 relations.py:492 serializers.py:607
+#: fields.py:1521 fields.py:1675 relations.py:492 serializers.py:607
 #, python-brace-format
 msgid "Expected a list of items but got type \"{input_type}\"."
 msgstr "Se esperaba una lista de elementos en vez del tipo \"{input_type}\"."
 
-#: fields.py:1514
+#: fields.py:1522
 msgid "This selection may not be empty."
 msgstr "Esta selección no puede estar vacía."
 
-#: fields.py:1558
+#: fields.py:1566
 #, python-brace-format
 msgid "\"{input}\" is not a valid path choice."
 msgstr "\"{input}\" no es una elección de ruta válida."
 
-#: fields.py:1578
+#: fields.py:1586
 msgid "No file was submitted."
 msgstr "No se envió ningún archivo."
 
-#: fields.py:1579
+#: fields.py:1587
 msgid "The submitted data was not a file. Check the encoding type on the form."
 msgstr ""
 "La información enviada no era un archivo. Compruebe el tipo de codificación "
 "del formulario."
 
-#: fields.py:1580
+#: fields.py:1588
 msgid "No filename could be determined."
 msgstr "No se pudo determinar un nombre de archivo."
 
-#: fields.py:1581
+#: fields.py:1589
 msgid "The submitted file is empty."
-msgstr "El archivo enviado está vació."
+msgstr "El archivo enviado está vacío."
 
-#: fields.py:1582
+#: fields.py:1590
 #, python-brace-format
 msgid ""
 "Ensure this filename has at most {max_length} characters (it has {length})."
@@ -383,7 +393,7 @@ msgstr ""
 "Asegúrese de que el nombre de archivo no tenga más de {max_length} "
 "caracteres (tiene {length})."
 
-#: fields.py:1630
+#: fields.py:1638
 msgid ""
 "Upload a valid image. The file you uploaded was either not an image or a "
 "corrupted image."
@@ -391,36 +401,37 @@ msgstr ""
 "Adjunte una imagen válida. El archivo adjunto o bien no es una imagen o bien "
 "está dañado."
 
-#: fields.py:1668 relations.py:493 serializers.py:608
+#: fields.py:1676 relations.py:493 serializers.py:608
 msgid "This list may not be empty."
 msgstr "Esta lista no puede estar vacía."
 
-#: fields.py:1669 serializers.py:610
+#: fields.py:1677 serializers.py:610
 #, python-brace-format
 msgid "Ensure this field has at least {min_length} elements."
 msgstr "Asegúrese de que este campo tiene al menos {min_length} elementos."
 
-#: fields.py:1670 serializers.py:609
+#: fields.py:1678 serializers.py:609
 #, python-brace-format
 msgid "Ensure this field has no more than {max_length} elements."
 msgstr "Asegúrese de que este campo no tiene más de {max_length} elementos."
 
-#: fields.py:1754
+#: fields.py:1762
 #, python-brace-format
 msgid "Expected a dictionary of items but got type \"{input_type}\"."
 msgstr ""
 "Se esperaba un diccionario de elementos en vez del tipo \"{input_type}\"."
 
-#: fields.py:1755
+#: fields.py:1763
 msgid "This dictionary may not be empty."
 msgstr "Este diccionario no debe estar vacío."
 
-#: fields.py:1840
+#: fields.py:1848
 msgid "Value must be valid JSON."
 msgstr "El valor debe ser JSON válido."
 
 #: filters.py:63 templates/rest_framework/filters/search.html:2
-#: templates/rest_framework/filters/search.html:8
+#: templates/rest_framework/filters/search.html:5
+#: templates/rest_framework/filters/search.html:6
 msgid "Search"
 msgstr "Buscar"
 
@@ -438,11 +449,11 @@ msgstr "Qué campo usar para ordenar los resultados."
 
 #: filters.py:340
 msgid "ascending"
-msgstr "ascendiente"
+msgstr "ascendente"
 
 #: filters.py:341
 msgid "descending"
-msgstr "descendiente"
+msgstr "descendente"
 
 #: pagination.py:171
 msgid "A page number within the paginated result set."
@@ -528,8 +539,8 @@ msgstr "Un {value_type} que identifique este {name}."
 msgid "Invalid data. Expected a dictionary, but got {datatype}."
 msgstr "Datos inválidos. Se esperaba un diccionario pero es un {datatype}."
 
-#: templates/rest_framework/admin.html:116
-#: templates/rest_framework/base.html:136
+#: templates/rest_framework/admin.html:117
+#: templates/rest_framework/base.html:137
 msgid "Extra Actions"
 msgstr "Acciones extras"
 
@@ -538,29 +549,33 @@ msgstr "Acciones extras"
 msgid "Filters"
 msgstr "Filtros"
 
-#: templates/rest_framework/base.html:37
+#: templates/rest_framework/base.html:38
 msgid "navbar"
-msgstr ""
+msgstr "barra de navegación"
 
-#: templates/rest_framework/base.html:75
+#: templates/rest_framework/base.html:76
 msgid "content"
-msgstr ""
+msgstr "contenido"
 
-#: templates/rest_framework/base.html:78
+#: templates/rest_framework/base.html:79
 msgid "request form"
-msgstr ""
+msgstr "formulario de solicitud"
+
+#: templates/rest_framework/base.html:90
+msgid "Toggle format dropdown"
+msgstr "Mostrar u ocultar el menú de formatos"
 
 #: templates/rest_framework/base.html:157
 msgid "main content"
-msgstr ""
+msgstr "contenido principal"
 
 #: templates/rest_framework/base.html:173
 msgid "request info"
-msgstr ""
+msgstr "información de la solicitud"
 
 #: templates/rest_framework/base.html:177
 msgid "response info"
-msgstr ""
+msgstr "información de la respuesta"
 
 #: templates/rest_framework/horizontal/radio.html:4
 #: templates/rest_framework/inline/radio.html:3
@@ -586,7 +601,7 @@ msgstr "Los campos {field_names} deben formar un conjunto único."
 #: validators.py:281
 #, python-brace-format
 msgid "Surrogate characters are not allowed: U+{code_point:X}."
-msgstr ""
+msgstr "No se permiten caracteres sustitutos: U+{code_point:X}."
 
 #: validators.py:372
 #, python-brace-format
