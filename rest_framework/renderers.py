@@ -9,7 +9,6 @@ REST framework also provides an HTML renderer that renders the browsable API.
 
 import contextlib
 import datetime
-import sys
 
 from django import forms
 from django.conf import settings
@@ -331,6 +330,9 @@ class HTMLFormRenderer(BaseRenderer):
             return ''
 
         style = self.default_style[field].copy()
+        if isinstance(field._field, serializers.BooleanField) and field._field.allow_null:
+            if style.get('base_template') == 'checkbox.html':
+                style['base_template'] = 'select_boolean.html'
         style.update(field.style)
         if 'template_pack' not in style:
             style['template_pack'] = parent_style.get('template_pack', self.template_pack)
@@ -349,10 +351,6 @@ class HTMLFormRenderer(BaseRenderer):
                 # field.value is expected to be a string
                 # https://www.django-rest-framework.org/api-guide/fields/#datetimefield
                 field_value = field.value
-                if format_ == ISO_8601 and sys.version_info < (3, 11):
-                    # We can drop this branch once we drop support for Python < 3.11
-                    # https://docs.python.org/3/whatsnew/3.11.html#datetime
-                    field_value = field_value.rstrip('Z')
                 field.value = (
                     datetime.datetime.fromisoformat(field_value) if format_ == ISO_8601
                     else datetime.datetime.strptime(field_value, format_)

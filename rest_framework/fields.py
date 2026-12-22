@@ -724,6 +724,14 @@ class BooleanField(Field):
                 return None
         return bool(value)
 
+    def iter_options(self):
+        choices = {
+            "": _("Unknown"),
+            True: _("Yes"),
+            False: _("No"),
+        }
+        return iter_options(choices)
+
 
 # String types...
 
@@ -879,6 +887,9 @@ class IPAddressField(CharField):
     def to_internal_value(self, data):
         if not isinstance(data, str):
             self.fail('invalid', value=data)
+
+        if self.trim_whitespace:
+            data = data.strip()
 
         if ':' in data:
             try:
@@ -1197,11 +1208,18 @@ class DateTimeField(Field):
             dt = timezone.make_aware(value, field_timezone)
             # When the resulting datetime is a ZoneInfo instance, it won't necessarily
             # throw given an invalid datetime, so we need to specifically check.
-            if not valid_datetime(dt):
-                self.fail('make_aware', timezone=field_timezone)
+            try:
+                is_valid = valid_datetime(dt)
+            except OverflowError:
+                # The check converts to UTC, which overflows close to
+                # datetime.min/datetime.max.
+                self.fail('overflow')
+            else:
+                if not is_valid:
+                    self.fail('make_aware', timezone=field_timezone)
             return dt
         elif (field_timezone is None) and timezone.is_aware(value):
-            return timezone.make_naive(value, datetime.timezone.utc)
+            return timezone.make_naive(value, datetime.UTC)
         return value
 
     def default_timezone(self):
