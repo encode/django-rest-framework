@@ -821,28 +821,30 @@ To support multiple updates you'll need to do so explicitly. When writing your m
 * How should removals be handled? Do they imply object deletion, or removing a relationship? Should they be silently ignored, or are they invalid?
 * How should ordering be handled? Does changing the position of two items imply any state change or is it ignored?
 
-You will need to add an explicit `id` field to the instance serializer. The default implicitly-generated `id` field is marked as `read_only`. This causes it to be removed on updates. Once you declare it explicitly, it will be available in the list serializer's `update` method.
+You will need to add an explicit `id` field to the instance serializer. The default implicitly-generated `id` field is marked as `read_only`. This causes it to be removed on updates. Once you declare it explicitly, it will be available in the list serializer's `update` method. Declare it with `required=False` so that items for creation may omit it.
 
 Here's an example of how you might choose to implement multiple updates:
 
     class BookListSerializer(serializers.ListSerializer):
         def update(self, instance, validated_data):
-            # Maps for id->instance and id->data item.
+            # Map for id->instance.
             book_mapping = {book.id: book for book in instance}
-            data_mapping = {item['id']: item for item in validated_data}
 
             # Perform creations and updates.
             ret = []
-            for book_id, data in data_mapping.items():
-                book = book_mapping.get(book_id, None)
+            updated_ids = set()
+            for data in validated_data:
+                book_id = data.get('id')
+                book = book_mapping.get(book_id)
                 if book is None:
                     ret.append(self.child.create(data))
                 else:
                     ret.append(self.child.update(book, data))
+                    updated_ids.add(book_id)
 
             # Perform deletions.
             for book_id, book in book_mapping.items():
-                if book_id not in data_mapping:
+                if book_id not in updated_ids:
                     book.delete()
 
             return ret
@@ -850,7 +852,8 @@ Here's an example of how you might choose to implement multiple updates:
     class BookSerializer(serializers.Serializer):
         # We need to identify elements in the list using their primary key,
         # so use a writable field here, rather than the default which would be read-only.
-        id = serializers.IntegerField()
+        # It is not required, so that items for creation may omit it.
+        id = serializers.IntegerField(required=False)
         ...
 
         class Meta:
