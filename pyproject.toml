@@ -66,7 +66,7 @@ optional = [
   # Optional packages which may be used with REST framework.
   "django-filter",
   "django-guardian>=2.4.0,<3.6",
-  "inflection==0.5.1",
+  "inflection==0.6.1",
   "legacy-cgi; python_version>='3.13'",
   "markdown>=3.3.7",
   "psycopg[binary]>=3.1.8",
