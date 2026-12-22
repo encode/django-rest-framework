@@ -835,7 +835,7 @@ Here's an example of how you might choose to implement multiple updates:
             updated_ids = set()
             for data in validated_data:
                 book_id = data.get('id')
-                book = book_mapping.get(book_id) if book_id is not None else None
+                book = book_mapping.get(book_id)
                 if book is None:
                     ret.append(self.child.create(data))
                 else:
