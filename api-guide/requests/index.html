@@ -3111,7 +3111,7 @@
 <p>If the request is unauthenticated, or if no additional context is present, the default value of <code>request.auth</code> is <code>None</code>.</p>
 <p>For more details see the <a href="../authentication/">authentication documentation</a>.</p>
 <h3 id="authenticators">.authenticators<a class="headerlink" href="#authenticators" title="Permanent link">&para;</a></h3>
-<p>The <code>APIView</code> class or <code>@api_view</code> decorator will ensure that this property is automatically set to a list of <code>Authentication</code> instances, based on the <code>authentication_classes</code> set on the view or based on the <code>DEFAULT_AUTHENTICATORS</code> setting.</p>
+<p>The <code>APIView</code> class or <code>@api_view</code> decorator will ensure that this property is automatically set to a list of <code>Authentication</code> instances, based on the <code>authentication_classes</code> set on the view or based on the <code>DEFAULT_AUTHENTICATION_CLASSES</code> setting.</p>
 <p>You won't typically need to access this property.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
