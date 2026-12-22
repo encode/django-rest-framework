@@ -4218,7 +4218,8 @@ setting applies only if the client did not send a header indicating form encodin
 <p><em>The following settings control the behavior of the generic class-based views.</em></p>
 <h4 id="default_filter_backends">DEFAULT_FILTER_BACKENDS<a class="headerlink" href="#default_filter_backends" title="Permanent link">&para;</a></h4>
 <p>A list of filter backend classes that should be used for generic filtering.
-If set to <code>None</code> then generic filtering is disabled.</p>
+An empty list disables generic filtering.</p>
+<p>Default: <code>[]</code></p>
 <h4 id="default_pagination_class">DEFAULT_PAGINATION_CLASS<a class="headerlink" href="#default_pagination_class" title="Permanent link">&para;</a></h4>
 <p>The default class to use for queryset pagination. If set to <code>None</code>, pagination
 is disabled by default. See the pagination documentation for further guidance on
