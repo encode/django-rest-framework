@@ -78,6 +78,9 @@ class _MediaType:
 
     def match(self, other):
         """Return true if this MediaType satisfies the given MediaType."""
+        if not self.full_type or not other.full_type:
+            return False
+
         for key in self.params:
             if key != 'q' and other.params.get(key, None) != self.params.get(key, None):
                 return False
