@@ -662,9 +662,10 @@ class CursorPagination(BasePagination):
             # There were no unique positions in the page.
             if not self.has_previous:
                 # We are on the first page.
-                # Our cursor will have an offset equal to the page size,
-                # but no position to filter against yet.
-                offset = self.page_size
+                # Our cursor will have an offset equal to the number of items
+                # on this page, which may be fewer than the page size, but no
+                # position to filter against yet.
+                offset = len(self.page)
                 position = None
             elif self.cursor.reverse:
                 # The change in direction will introduce a paging artifact,
@@ -715,9 +716,10 @@ class CursorPagination(BasePagination):
             # There were no unique positions in the page.
             if not self.has_next:
                 # We are on the final page.
-                # Our cursor will have an offset equal to the page size,
-                # but no position to filter against yet.
-                offset = self.page_size
+                # Our cursor will have an offset equal to the number of items
+                # on this page, which may be fewer than the page size, but no
+                # position to filter against yet.
+                offset = len(self.page)
                 position = None
             elif self.cursor.reverse:
                 # Use the position from the existing cursor and increment
