@@ -594,6 +594,14 @@ Note that reverse generic keys, expressed using the `GenericRelation` field, can
 
 For more information see [the Django documentation on generic relations][generic-relations].
 
+### Clearing a to-many relationship on partial update
+
+In a multipart `PATCH` request, omitting a writable to-many relationship leaves it unchanged. A multipart form has no empty-list value for the field. Sending an empty string or the text `[]` under the field name supplies a value, not an empty list.
+
+If the view accepts [JSON](parsers.md#jsonparser) and the relationship allows an empty list, use `Content-Type: application/json` and send the field as an empty array. For example, to clear a `members` relationship:
+
+    {"members": []}
+
 ### ManyToManyFields with a Through Model
 
 By default, relational fields that target a ``ManyToManyField`` with a
