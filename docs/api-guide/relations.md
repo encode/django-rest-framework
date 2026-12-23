@@ -459,7 +459,7 @@ Generally we recommend a flat style for API representations where possible, but 
 
 ### The `queryset` argument
 
-The `queryset` argument is only ever required for *writable* relationship field, in which case it is used for performing the model instance lookup, that maps from the primitive user input, into a model instance.
+The `queryset` argument is only ever required for a *writable* relationship field, in which case it is used for performing the model instance lookup, that maps from the primitive user input, into a model instance.
 
 In version 2.x a serializer class could *sometimes* automatically determine the `queryset` argument *if* a `ModelSerializer` class was being used.
 
@@ -593,6 +593,14 @@ If you need the target of the relationship to have a nested representation, you 
 Note that reverse generic keys, expressed using the `GenericRelation` field, can be serialized using the regular relational field types, since the type of the target in the relationship is always known.
 
 For more information see [the Django documentation on generic relations][generic-relations].
+
+### Clearing a to-many relationship on partial update
+
+In a multipart `PATCH` request, omitting a writable to-many relationship leaves it unchanged. A multipart form has no empty-list value for the field. Sending an empty string or the text `[]` under the field name supplies a value, not an empty list.
+
+If the view accepts [JSON](parsers.md#jsonparser) and the relationship allows an empty list, use `Content-Type: application/json` and send the field as an empty array. For example, to clear a `members` relationship:
+
+    {"members": []}
 
 ### ManyToManyFields with a Through Model
 

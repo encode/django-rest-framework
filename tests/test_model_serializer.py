@@ -11,22 +11,26 @@ import json  # noqa
 import re
 import sys
 import tempfile
+import uuid
 
 import pytest
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.core.validators import (
     MaxLengthValidator, MaxValueValidator, MinLengthValidator,
     MinValueValidator
 )
 from django.db import models
+from django.db.models.functions import Now
 from django.db.models.signals import m2m_changed
 from django.dispatch import receiver
 from django.test import TestCase
+from django.utils import timezone
 
-from rest_framework import serializers
+from rest_framework import generics, serializers
 from rest_framework.compat import postgres_fields
 from rest_framework.fields import ChoiceField
+from rest_framework.test import APIRequestFactory
 
 from .models import NestedForeignKeySource
 
@@ -116,6 +120,12 @@ class UniqueChoiceModel(models.Model):
     )
 
     name = models.CharField(max_length=254, unique=True, choices=CHOICES)
+
+
+class DBDefaultFieldsModel(models.Model):
+    title = models.CharField(max_length=100)
+    status = models.CharField(max_length=10, db_default='draft')
+    created = models.DateTimeField(db_default=Now())
 
 
 class TestModelSerializer(TestCase):
@@ -369,6 +379,34 @@ class TestRegularFieldMappings(TestCase):
         assert choices_field_with_nonstandard_args.choices
         assert choices_field_with_nonstandard_args.read_only is False
 
+    def test_custom_choice_field_mapping(self):
+        class CustomModelField(models.CharField):
+            pass
+
+        class CustomChoiceField(serializers.ChoiceField):
+            pass
+
+        class CustomChoiceModel(models.Model):
+            field = CustomModelField(
+                max_length=10,
+                choices=COLOR_CHOICES,
+            )
+
+        class TestSerializer(serializers.ModelSerializer):
+            serializer_field_mapping = {
+                **serializers.ModelSerializer.serializer_field_mapping,
+                CustomModelField: CustomChoiceField,
+            }
+
+            class Meta:
+                model = CustomChoiceModel
+                fields = ('field',)
+
+        field = TestSerializer().fields['field']
+
+        assert isinstance(field, CustomChoiceField)
+        assert list(field.choices) == [choice[0] for choice in COLOR_CHOICES]
+
     def test_non_editable_choice_field(self):
         class ExampleSerializer(serializers.ModelSerializer):
             class Meta:
@@ -380,6 +418,38 @@ class TestRegularFieldMappings(TestCase):
         assert isinstance(non_editable_choice_field, ChoiceField)
         assert non_editable_choice_field.read_only is True
         assert non_editable_choice_field.choices
+
+    def test_db_default_field_not_required(self):
+        class DBDefaultModel(models.Model):
+            db_default_field = models.IntegerField(db_default=0)
+            db_default_expression_field = models.DateTimeField(db_default=Now())
+
+        class TestSerializer(serializers.ModelSerializer):
+            class Meta:
+                model = DBDefaultModel
+                fields = '__all__'
+
+        expected = dedent(r"""
+            TestSerializer\(\):
+                id = IntegerField\(label='ID', read_only=True\)
+                db_default_field = IntegerField\(.*required=False\)
+                db_default_expression_field = DateTimeField\(required=False\)
+        """)
+        assert re.search(expected, repr(TestSerializer())) is not None
+
+    def test_db_default_fields_can_be_omitted(self):
+        class TestSerializer(serializers.ModelSerializer):
+            class Meta:
+                model = DBDefaultFieldsModel
+                fields = '__all__'
+
+        serializer = TestSerializer(data={'title': 'Hello'})
+        assert serializer.is_valid(), serializer.errors
+
+        instance = serializer.save()
+        instance.refresh_from_db()
+        assert instance.status == 'draft'
+        assert instance.created is not None
 
 
 class TestDurationFieldMapping(TestCase):
@@ -653,6 +723,22 @@ class TestRelationalFieldMappings(TestCase):
                 one_to_one = PrimaryKeyRelatedField(queryset=OneToOneTargetModel.objects.all(), validators=[<UniqueValidator(queryset=RelationalModel.objects.all())>])
                 many_to_many = PrimaryKeyRelatedField(allow_empty=False, many=True, queryset=ManyToManyTargetModel.objects.all())
                 through = PrimaryKeyRelatedField(many=True, read_only=True)
+        """)
+        self.assertEqual(repr(TestSerializer()), expected)
+
+    def test_foreign_key_with_db_default(self):
+        class DBDefaultForeignKeyModel(models.Model):
+            foreign_key = models.ForeignKey(ForeignKeyTargetModel, on_delete=models.CASCADE, db_default=1)
+
+        class TestSerializer(serializers.ModelSerializer):
+            class Meta:
+                model = DBDefaultForeignKeyModel
+                fields = '__all__'
+
+        expected = dedent("""
+            TestSerializer():
+                id = IntegerField(label='ID', read_only=True)
+                foreign_key = PrimaryKeyRelatedField(queryset=ForeignKeyTargetModel.objects.all(), required=False)
         """)
         self.assertEqual(repr(TestSerializer()), expected)
 
@@ -1498,3 +1584,155 @@ class Issue6751Test(TestCase):
         serializer.save()
 
         self.assertEqual(instance.char_field, 'value changed by signal')
+
+
+class OverflowModel(models.Model):
+    value = models.IntegerField(unique=True, validators=[
+        MaxValueValidator(9223372036854775807),
+    ])
+
+
+class Issue7134Test(TestCase):
+
+    def test_model(self):
+        """
+        Assert that Django can validate the overflow model.
+        """
+        with self.assertRaises(ValidationError):
+            OverflowModel(value=9223372036854775808).full_clean()
+
+    def test_serializer(self):
+        class TestSerializer(serializers.ModelSerializer):
+            class Meta:
+                model = OverflowModel
+                fields = '__all__'
+
+            def validate_value(self, value):
+                assert False
+
+        serializer = TestSerializer(data={'value': 9223372036854775808})
+
+        with self.assertRaises(serializers.ValidationError) as ctx:
+            serializer.is_valid(raise_exception=True)
+
+        # Check that the error code of the validation error
+        self.assertEqual(
+            [error.code for error in ctx.exception.detail['value']],
+            ['max_value'],
+        )
+
+
+class ModelDefaultsModel(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    title = models.CharField(max_length=20)
+    count = models.IntegerField(default=0)
+    published_at = models.DateTimeField(default=timezone.now)
+    enabled = models.BooleanField(default=True)
+
+
+class ModelDefaultsSentinelModel(models.Model):
+    content_type = models.TextField(default='undefined')
+
+
+class ModelDefaultsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ModelDefaultsModel
+        fields = '__all__'
+
+
+class ModelDefaultsDetailView(generics.RetrieveUpdateAPIView):
+    queryset = ModelDefaultsModel.objects.all()
+    serializer_class = ModelDefaultsSerializer
+
+
+class TestModelDefaultsNotPropagated(TestCase):
+    def setUp(self):
+        self.factory = APIRequestFactory()
+        self.view = ModelDefaultsDetailView.as_view()
+        self.published_at = timezone.now().replace(microsecond=0) - datetime.timedelta(days=365)
+        self.instance = ModelDefaultsModel.objects.create(
+            title='old', count=5, published_at=self.published_at, enabled=False,
+        )
+
+    def put(self, data, format='json'):
+        pk = self.instance.pk
+        request = self.factory.put(f'/{pk}/', data, format=format)
+        return self.view(request, pk=pk)
+
+    def test_put_without_pk_updates_the_existing_row(self):
+        """
+        The pk comes from the URL, so a full update that leaves it out of the
+        body must update that row, not create a new row with a new pk.
+        """
+        response = self.put({'title': 'new'})
+
+        assert response.status_code == 200, response.data
+        assert response.data['id'] == str(self.instance.pk)
+        assert ModelDefaultsModel.objects.count() == 1
+        self.instance.refresh_from_db()
+        assert self.instance.title == 'new'
+
+    def test_put_leaves_omitted_fields_unchanged(self):
+        """
+        A full update that leaves out fields with a model default must not
+        reset them to that default (#9310).
+        """
+        response = self.put({'id': str(self.instance.pk), 'title': 'new'})
+
+        assert response.status_code == 200, response.data
+        self.instance.refresh_from_db()
+        assert self.instance.title == 'new'
+        assert self.instance.count == 5
+        assert self.instance.published_at == self.published_at
+        assert self.instance.enabled is False
+
+    def test_html_form_can_uncheck_boolean_field(self):
+        """
+        HTML forms leave out unchecked checkboxes, so a missing boolean in form
+        data means False, even when the model default is True.
+        """
+        self.instance.enabled = True
+        self.instance.save()
+
+        response = self.put({'id': str(self.instance.pk), 'title': 'new'}, format='multipart')
+
+        assert response.status_code == 200, response.data
+        self.instance.refresh_from_db()
+        assert self.instance.enabled is False
+
+    def test_omitted_fields_are_not_in_validated_data(self):
+        """
+        `validated_data` only holds the fields the client sent, so code can
+        tell an omitted field apart from one sent with the default value
+        (#9310). The model applies its defaults when the instance is saved.
+        """
+        serializer = ModelDefaultsSerializer(data={'title': 'new'})
+
+        assert serializer.is_valid(), serializer.errors
+        assert serializer.validated_data == {'title': 'new'}
+
+        instance = serializer.save()
+        assert instance.count == 0
+        assert instance.enabled is True
+
+    def test_field_validator_does_not_run_on_omitted_field(self):
+        """
+        A field validator may refuse the model default as an explicit value,
+        while a client that leaves the field out still gets the default (#9310).
+        """
+        class TestSerializer(serializers.ModelSerializer):
+            class Meta:
+                model = ModelDefaultsSentinelModel
+                fields = ('content_type',)
+
+            def validate_content_type(self, value):
+                if value == 'undefined':
+                    raise serializers.ValidationError('May not be set to "undefined".')
+                return value
+
+        serializer = TestSerializer(data={'content_type': 'undefined'})
+        assert not serializer.is_valid()
+
+        serializer = TestSerializer(data={})
+        assert serializer.is_valid(), serializer.errors
+        assert serializer.save().content_type == 'undefined'

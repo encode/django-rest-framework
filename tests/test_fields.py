@@ -2,6 +2,7 @@ import datetime
 import math
 import os
 import re
+import sys
 import uuid
 import warnings
 from decimal import ROUND_DOWN, ROUND_UP, Decimal
@@ -25,7 +26,7 @@ from rest_framework.fields import (
 from rest_framework.utils import json
 from tests.models import UUIDForeignKeyTarget
 
-utc = datetime.timezone.utc
+utc = datetime.UTC
 
 # Tests for helper functions.
 # ---------------------------
@@ -120,6 +121,23 @@ class TestIsSimpleCallable:
         valid = locals['valid']
 
         assert is_simple_callable(valid)
+
+    @pytest.mark.skipif(sys.version_info < (3, 14), reason="Annotations are evaluated lazily from Python 3.14")
+    def test_unresolvable_type_annotation(self):
+        # A name only imported under `if TYPE_CHECKING:` is undefined at runtime.
+        class Foo:
+            def valid(self) -> UndefinedType:  # noqa: F821
+                pass
+
+        def valid(param: UndefinedType = None):  # noqa: F821
+            pass
+
+        def invalid(param: UndefinedType):  # noqa: F821
+            pass
+
+        assert is_simple_callable(Foo().valid)
+        assert is_simple_callable(valid)
+        assert not is_simple_callable(invalid)
 
 
 # Tests for field keyword arguments and core functionality.
@@ -845,6 +863,24 @@ class TestNullableBooleanField(TestBooleanField):
     }
     field = serializers.BooleanField(allow_null=True)
 
+    @pytest.mark.parametrize(
+        'input_value,output_value',
+        [
+            ('', None),
+            ('True', True),
+            ('False', False),
+        ]
+    )
+    def test_nullable_boolean_html(self, input_value, output_value):
+        class TestSerializer(serializers.Serializer):
+            bool_field = serializers.BooleanField(allow_null=True)
+
+        data = QueryDict(mutable=True)
+        data.update({'bool_field': input_value})
+        serializer = TestSerializer(data=data)
+        assert serializer.is_valid()
+        assert serializer.validated_data['bool_field'] is output_value
+
 
 # String types...
 
@@ -1049,7 +1085,9 @@ class TestIPAddressField(FieldValues):
         '192.168.33.255': '192.168.33.255',
         '2001:0db8:85a3:0042:1000:8a2e:0370:7334': '2001:db8:85a3:42:1000:8a2e:370:7334',
         '2001:cdba:0:0:0:0:3257:9652': '2001:cdba::3257:9652',
-        '2001:cdba::3257:9652': '2001:cdba::3257:9652'
+        '2001:cdba::3257:9652': '2001:cdba::3257:9652',
+        ' 127.0.0.1 ': '127.0.0.1',
+        ' 2001:cdba::3257:9652 ': '2001:cdba::3257:9652',
     }
     invalid_inputs = {
         '127001': ['Enter a valid IPv4 or IPv6 address.'],
@@ -1085,7 +1123,8 @@ class TestIPv6AddressField(FieldValues):
     valid_inputs = {
         '2001:0db8:85a3:0042:1000:8a2e:0370:7334': '2001:db8:85a3:42:1000:8a2e:370:7334',
         '2001:cdba:0:0:0:0:3257:9652': '2001:cdba::3257:9652',
-        '2001:cdba::3257:9652': '2001:cdba::3257:9652'
+        '2001:cdba::3257:9652': '2001:cdba::3257:9652',
+        '2001:cdba::3257:9652\n': '2001:cdba::3257:9652',
     }
     invalid_inputs = {
         '2001:::9652': ['Enter a valid IPv4 or IPv6 address.'],
@@ -1305,6 +1344,8 @@ class TestDecimalField(FieldValues):
         12.3: Decimal('12.3'),
         0.1: Decimal('0.1'),
         '2E+1': Decimal('20'),
+        '0E+3': Decimal('0'),
+        Decimal('0E+10'): Decimal('0'),
     }
     invalid_inputs = (
         (None, ["This field may not be null."]),
@@ -1699,12 +1740,36 @@ class TestTZWithDateTimeField(FieldValues):
             '2016-12-19T10:00:00+05:30': datetime.datetime(2016, 12, 19, 10, tzinfo=kolkata),
             datetime.datetime(2016, 12, 19, 10): datetime.datetime(2016, 12, 19, 10, tzinfo=kolkata),
         }
-        cls.invalid_inputs = {}
+        cls.invalid_inputs = {
+            '0001-01-01T00:00:00': ['Datetime value out of range.'],
+            datetime.datetime(1, 1, 1): ['Datetime value out of range.'],
+        }
         cls.outputs = {
             datetime.datetime(2016, 12, 19, 10): '2016-12-19T10:00:00+05:30',
             datetime.datetime(2016, 12, 19, 4, 30, tzinfo=utc): '2016-12-19T10:00:00+05:30',
         }
         cls.field = serializers.DateTimeField(default_timezone=kolkata)
+
+
+class TestTZBehindUTCWithDateTimeField(FieldValues):
+    """
+    Valid and invalid values for `DateTimeField` in a timezone behind UTC.
+    """
+    @classmethod
+    def setup_class(cls):
+        new_york = ZoneInfo('America/New_York')
+
+        cls.valid_inputs = {
+            '2016-12-19T10:00:00': datetime.datetime(2016, 12, 19, 10, tzinfo=new_york),
+        }
+        cls.invalid_inputs = {
+            '9999-12-31T23:59:59': ['Datetime value out of range.'],
+            datetime.datetime(9999, 12, 31, 23, 59, 59): ['Datetime value out of range.'],
+        }
+        cls.outputs = {
+            datetime.datetime(2016, 12, 19, 10): '2016-12-19T10:00:00-05:00',
+        }
+        cls.field = serializers.DateTimeField(default_timezone=new_york)
 
 
 @override_settings(TIME_ZONE='UTC', USE_TZ=True)
@@ -2254,6 +2319,15 @@ class TestMultipleChoiceField(FieldValues):
         field.partial = True
         assert field.get_value(QueryDict('')) == rest_framework.fields.empty
 
+    def test_dict_input_is_invalid(self):
+        # A mapping must not be silently treated as a list of its keys,
+        # matching the behavior of `ListField`.
+        with pytest.raises(serializers.ValidationError) as exc_info:
+            self.field.run_validation({'aircon': True, 'manual': False})
+        assert exc_info.value.detail == [
+            'Expected a list of items but got type "dict".'
+        ]
+
     def test_valid_inputs_is_json_serializable(self):
         for input_value, _ in get_items(self.valid_inputs):
             validated = self.field.run_validation(input_value)
@@ -2771,6 +2845,18 @@ class TestJSONField(FieldValues):
         serializer = TestSerializer(data=data)
         assert serializer.is_valid()
         assert serializer.validated_data == {'config': {"a": 1}}
+
+    def test_html_input_nested_too_deep(self):
+        class TestSerializer(serializers.Serializer):
+            config = serializers.JSONField()
+
+        data = QueryDict(mutable=True)
+        data.update({'config': '[[]]'})
+        serializer = TestSerializer(data=data)
+        error = RecursionError('maximum recursion depth exceeded')
+        with patch('rest_framework.utils.json.loads', side_effect=error):
+            assert not serializer.is_valid()
+        assert serializer.errors == {'config': ['Value must be valid JSON.']}
 
 
 class TestBinaryJSONField(FieldValues):

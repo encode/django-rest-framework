@@ -67,13 +67,16 @@ Until version 3.3.0 REST framework included built-in support for `?accept=applic
 
 Since the introduction of the content negotiation API this behavior is no longer included in core, but may be added using a custom content negotiation class, if needed.
 
-For example:
+For example, this class accepts `?accept=application/json` or `?accept=text/html` and falls back to the request's `Accept` header for other values:
 
-    class AcceptQueryParamOverride()
+    from rest_framework.negotiation import DefaultContentNegotiation
+
+    class AcceptQueryParamOverride(DefaultContentNegotiation):
         def get_accept_list(self, request):
-           header = request.META.get('HTTP_ACCEPT', '*/*')
-           header = request.query_params.get('_accept', header)
-           return [token.strip() for token in header.split(',')]
+            media_type = request.query_params.get('accept')
+            if media_type in ('application/json', 'text/html'):
+                return [media_type]
+            return super().get_accept_list(request)
 
 ## Doesn't HTML5 support PUT and DELETE forms?
 
@@ -86,4 +89,4 @@ as well as how to support content types other than form-encoded data.
 [ajax-form]: https://github.com/tomchristie/ajax-form
 [rails]: https://guides.rubyonrails.org/form_helpers.html#how-do-forms-with-put-or-delete-methods-work
 [html5]: https://www.w3.org/TR/html5-diff/#changes-2010-06-24
-[put_delete]: http://amundsen.com/examples/put-delete-forms/
+[put_delete]: https://web.archive.org/web/20230202091223/http://amundsen.com/examples/put-delete-forms/

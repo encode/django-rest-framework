@@ -290,6 +290,14 @@ class PKForeignKeyTests(TestCase):
         assert not serializer.is_valid()
         assert serializer.errors == {'target': ['Incorrect type. Expected pk value, received str.']}
 
+    def test_foreign_key_with_overflowing_pk(self):
+        for value in (float('inf'), float('-inf')):
+            data = {'id': 1, 'name': 'source-1', 'target': value}
+            instance = ForeignKeySource.objects.get(pk=1)
+            serializer = ForeignKeySourceSerializer(instance, data=data)
+            assert not serializer.is_valid()
+            assert serializer.errors == {'target': [f'Invalid pk "{value}" - object does not exist.']}
+
     def test_reverse_foreign_key_update(self):
         data = {'id': 2, 'name': 'target-2', 'sources': [1, 3]}
         instance = ForeignKeyTarget.objects.get(pk=2)
@@ -629,3 +637,18 @@ class OneToOnePrimaryKeyTests(TestCase):
         self.assertFalse(source.is_valid())
         self.assertIn("Invalid pk", source.errors['target'][0])
         self.assertIn("object does not exist", source.errors['target'][0])
+
+
+class ManyRelatedFieldDictInputTests(TestCase):
+    def test_dict_input_is_invalid(self):
+        # A mapping must not be silently treated as a list of its keys,
+        # matching the behavior of `ListField`.
+        target = ManyToManyTarget.objects.create(name='target-1')
+        field = serializers.PrimaryKeyRelatedField(
+            queryset=ManyToManyTarget.objects.all(), many=True
+        )
+        with pytest.raises(serializers.ValidationError) as exc_info:
+            field.run_validation({str(target.pk): 'target-1'})
+        assert exc_info.value.detail == [
+            'Expected a list of items but got type "dict".'
+        ]
