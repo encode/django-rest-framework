@@ -218,19 +218,19 @@ Uses Django's `django.core.validators.RegexValidator` for validation.
 
 ### SlugField
 
-A `RegexField` that validates the input against the pattern `[a-zA-Z0-9_-]+`.
+A `CharField` that validates the input against the pattern `[a-zA-Z0-9_-]+`.
 
-Corresponds to `django.db.models.fields.SlugField`.
+When `ModelSerializer` generates this field from a `django.db.models.fields.SlugField`, it uses the model field's `max_length` (default `50`).
 
-**Signature:** `SlugField(max_length=50, min_length=None, allow_blank=False)`
+**Signature:** `SlugField(max_length=None, min_length=None, allow_blank=False)`
 
 ### URLField
 
-A `RegexField` that validates the input against a URL matching pattern. Expects fully qualified URLs of the form `http://<host>/<path>`.
+A `CharField` that uses Django's `django.core.validators.URLValidator` to validate fully qualified URLs of the form `http://<host>/<path>`.
 
-Corresponds to `django.db.models.fields.URLField`.  Uses Django's `django.core.validators.URLValidator` for validation.
+When `ModelSerializer` generates this field from a `django.db.models.fields.URLField`, it uses the model field's `max_length` (default `200`).
 
-**Signature:** `URLField(max_length=200, min_length=None, allow_blank=False)`
+**Signature:** `URLField(max_length=None, min_length=None, allow_blank=False)`
 
 ### UUIDField
 
