@@ -3098,3 +3098,25 @@ class TestValidationErrorCode:
         assert serializer.errors == {
             api_settings.NON_FIELD_ERRORS_KEY: [existing_message, django_message],
         }
+
+    @pytest.mark.parametrize('error_class', [
+        pytest.param(DjangoValidationError, id='django'),
+        pytest.param(serializers.ValidationError, id='drf'),
+    ])
+    def test_dict_error_replaces_earlier_errors_and_stops_validation(self, error_class):
+        def object_validator(attrs):
+            raise error_class('whole object bad')
+
+        def dict_validator(attrs):
+            raise error_class({'a': 'bad a'})
+
+        def later_validator(attrs):
+            pytest.fail('Validators after a dictionary error should not run')
+
+        class ExampleSerializer(serializers.Serializer):
+            class Meta:
+                validators = [object_validator, dict_validator, later_validator]
+
+        serializer = ExampleSerializer(data={})
+        assert not serializer.is_valid()
+        assert serializer.errors == {'a': ['bad a']}
