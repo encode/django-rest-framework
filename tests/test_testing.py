@@ -245,6 +245,29 @@ class TestAPITestClient(TestCase):
             path='/view/', data={'valid': 123, 'invalid': {'a': 123}}
         )
 
+    def test_invalid_multipart_data_nested_in_list(self):
+        """
+        Lists of dictionaries or lists are nested data too, and would be
+        sent as their string representation, so raise a helpful error.
+        """
+        for invalid in ([{'a': 123}], [[1, 2], 3], ({'a': 123},)):
+            with self.subTest(invalid=invalid):
+                with self.assertRaisesMessage(
+                    AssertionError, "list with nested values for key 'invalid'"
+                ):
+                    self.client.post(
+                        path='/view/', data={'valid': 123, 'invalid': invalid}
+                    )
+
+    def test_multipart_data_flat_list(self):
+        """
+        Lists of flat values remain supported, as repeated keys.
+        """
+        factory = APIRequestFactory()
+        request = factory.post('/view/', data={'key': [1, 2], 'pair': (3, 4)})
+        assert request.POST.getlist('key') == ['1', '2']
+        assert request.POST.getlist('pair') == ['3', '4']
+
     def test_missing_post_payload_causes_400(self):
         response = self.client.post(
             '/post-view/',
