@@ -52,7 +52,7 @@ test = [
 docs = [
   # MkDocs to build our documentation.
   "mkdocs==1.6.1",
-  "mkdocs-material[imaging]==9.7.7",
+  "mkdocs-material[imaging]==9.8.2",
   # MkDocs Redirects to add redirects to documentation
   "mkdocs-redirects==1.2.3",
   # pylinkvalidator to check for broken links in documentation.
