@@ -53,6 +53,13 @@ class DefaultContentNegotiation(BaseContentNegotiation):
             renderers = self.filter_renderers(renderers, format)
 
         accepts = self._get_parsed_accept_list(request)
+        acceptable = []
+        unacceptable = []
+        for media_type in accepts:
+            if media_type.is_acceptable:
+                acceptable.append(media_type)
+            else:
+                unacceptable.append(media_type)
 
         # Parse each renderer's (constant) media type once, not once per token.
         renderer_media_types = [
@@ -63,10 +70,14 @@ class DefaultContentNegotiation(BaseContentNegotiation):
         # attempting more specific media types first
         # NB. The inner loop here isn't as bad as it first looks :)
         #     Worst case is we're looping over len(accept_list) * len(self.renderers)
-        for media_type_set in order_parsed_by_precedence(accepts):
+        for media_type_set in order_parsed_by_precedence(acceptable):
             for renderer, renderer_media_type in renderer_media_types:
                 for media_type_wrapper in media_type_set:
                     if renderer_media_type.match(media_type_wrapper):
+                        if self._is_media_type_excluded(
+                            renderer_media_type, media_type_wrapper, unacceptable
+                        ):
+                            continue
                         media_type = media_type_wrapper.orig
                         # Return the most specific media type as accepted.
                         if (
@@ -89,6 +100,32 @@ class DefaultContentNegotiation(BaseContentNegotiation):
                             return renderer, media_type
 
         raise exceptions.NotAcceptable(available_renderers=renderers)
+
+    def _is_media_type_excluded(self, renderer_media_type, media_type, unacceptable):
+        """
+        Return ``True`` if an equal-or-more-specific ``q=0`` media range in
+        ``unacceptable`` excludes the candidate ``(renderer_media_type, media_type)``.
+        Conflicting duplicate ranges at the same specificity honor ``q=0``.
+        """
+        if not unacceptable:
+            return False
+
+        main_type = (
+            renderer_media_type.main_type
+            if renderer_media_type.main_type != '*'
+            else media_type.main_type
+        )
+        sub_type = (
+            renderer_media_type.sub_type
+            if renderer_media_type.sub_type != '*'
+            else media_type.sub_type
+        )
+        candidate_specificity = media_type._specificity
+        return any(
+            excluded._specificity >= candidate_specificity and
+            excluded._matches_parts(main_type, sub_type, media_type.params)
+            for excluded in unacceptable
+        )
 
     def filter_renderers(self, renderers, format):
         """

@@ -3,7 +3,11 @@ Handling of media types, as found in HTTP Content-Type and Accept headers.
 
 See https://www.w3.org/Protocols/rfc2616/rfc2616-sec3.html#sec3.7
 """
+import re
+
 from django.utils.http import parse_header_parameters
+
+_Q_ZERO_RE = re.compile(r'0(?:\.0{0,3})?')
 
 
 def media_type_matches(lhs, rhs):
@@ -76,19 +80,22 @@ class _MediaType:
     def __hash__(self):
         return hash(self.orig)
 
-    def match(self, other):
-        """Return true if this MediaType satisfies the given MediaType."""
+    def _matches_parts(self, main_type, sub_type, params):
         for key in self.params:
-            if key != 'q' and other.params.get(key, None) != self.params.get(key, None):
+            if key != 'q' and params.get(key, None) != self.params.get(key, None):
                 return False
 
-        if self.sub_type != '*' and other.sub_type != '*' and other.sub_type != self.sub_type:
+        if self.sub_type != '*' and sub_type != '*' and sub_type != self.sub_type:
             return False
 
-        if self.main_type != '*' and other.main_type != '*' and other.main_type != self.main_type:
+        if self.main_type != '*' and main_type != '*' and main_type != self.main_type:
             return False
 
         return True
+
+    def match(self, other):
+        """Return true if this MediaType satisfies the given MediaType."""
+        return self._matches_parts(other.main_type, other.sub_type, other.params)
 
     @property
     def precedence(self):
@@ -102,6 +109,20 @@ class _MediaType:
         elif not self.params or list(self.params) == ['q']:
             return 2
         return 3
+
+    @property
+    def _specificity(self):
+        param_count = len(self.params) - (1 if 'q' in self.params else 0)
+        return (self.precedence, param_count)
+
+    @property
+    def is_acceptable(self):
+        """
+        Return ``False`` if a valid RFC 9110 ``q=0`` quality value is present.
+        Malformed or out-of-range ``q`` values are ignored.
+        """
+        q = self.params.get('q')
+        return q is None or _Q_ZERO_RE.fullmatch(q) is None
 
     def __str__(self):
         ret = "%s/%s" % (self.main_type, self.sub_type)
