@@ -26,7 +26,7 @@ from rest_framework.fields import (
 from rest_framework.utils import json
 from tests.models import UUIDForeignKeyTarget
 
-utc = datetime.timezone.utc
+utc = datetime.UTC
 
 # Tests for helper functions.
 # ---------------------------
@@ -1085,7 +1085,9 @@ class TestIPAddressField(FieldValues):
         '192.168.33.255': '192.168.33.255',
         '2001:0db8:85a3:0042:1000:8a2e:0370:7334': '2001:db8:85a3:42:1000:8a2e:370:7334',
         '2001:cdba:0:0:0:0:3257:9652': '2001:cdba::3257:9652',
-        '2001:cdba::3257:9652': '2001:cdba::3257:9652'
+        '2001:cdba::3257:9652': '2001:cdba::3257:9652',
+        ' 127.0.0.1 ': '127.0.0.1',
+        ' 2001:cdba::3257:9652 ': '2001:cdba::3257:9652',
     }
     invalid_inputs = {
         '127001': ['Enter a valid IPv4 or IPv6 address.'],
@@ -1121,7 +1123,8 @@ class TestIPv6AddressField(FieldValues):
     valid_inputs = {
         '2001:0db8:85a3:0042:1000:8a2e:0370:7334': '2001:db8:85a3:42:1000:8a2e:370:7334',
         '2001:cdba:0:0:0:0:3257:9652': '2001:cdba::3257:9652',
-        '2001:cdba::3257:9652': '2001:cdba::3257:9652'
+        '2001:cdba::3257:9652': '2001:cdba::3257:9652',
+        '2001:cdba::3257:9652\n': '2001:cdba::3257:9652',
     }
     invalid_inputs = {
         '2001:::9652': ['Enter a valid IPv4 or IPv6 address.'],
@@ -1737,12 +1740,36 @@ class TestTZWithDateTimeField(FieldValues):
             '2016-12-19T10:00:00+05:30': datetime.datetime(2016, 12, 19, 10, tzinfo=kolkata),
             datetime.datetime(2016, 12, 19, 10): datetime.datetime(2016, 12, 19, 10, tzinfo=kolkata),
         }
-        cls.invalid_inputs = {}
+        cls.invalid_inputs = {
+            '0001-01-01T00:00:00': ['Datetime value out of range.'],
+            datetime.datetime(1, 1, 1): ['Datetime value out of range.'],
+        }
         cls.outputs = {
             datetime.datetime(2016, 12, 19, 10): '2016-12-19T10:00:00+05:30',
             datetime.datetime(2016, 12, 19, 4, 30, tzinfo=utc): '2016-12-19T10:00:00+05:30',
         }
         cls.field = serializers.DateTimeField(default_timezone=kolkata)
+
+
+class TestTZBehindUTCWithDateTimeField(FieldValues):
+    """
+    Valid and invalid values for `DateTimeField` in a timezone behind UTC.
+    """
+    @classmethod
+    def setup_class(cls):
+        new_york = ZoneInfo('America/New_York')
+
+        cls.valid_inputs = {
+            '2016-12-19T10:00:00': datetime.datetime(2016, 12, 19, 10, tzinfo=new_york),
+        }
+        cls.invalid_inputs = {
+            '9999-12-31T23:59:59': ['Datetime value out of range.'],
+            datetime.datetime(9999, 12, 31, 23, 59, 59): ['Datetime value out of range.'],
+        }
+        cls.outputs = {
+            datetime.datetime(2016, 12, 19, 10): '2016-12-19T10:00:00-05:00',
+        }
+        cls.field = serializers.DateTimeField(default_timezone=new_york)
 
 
 @override_settings(TIME_ZONE='UTC', USE_TZ=True)
