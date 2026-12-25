@@ -337,6 +337,17 @@ class BaseUniqueForValidator:
         field_name = serializer.fields[self.field].source_attrs[-1]
         date_field_name = serializer.fields[self.date_field].source_attrs[-1]
 
+        # The keys of `attrs` are the field sources, but the methods below
+        # look the values up by serializer field name.
+        values = dict(attrs)
+        for name in (self.field, self.date_field):
+            source = serializer.fields[name].source
+            if source in attrs:
+                values[name] = attrs[source]
+            else:
+                values.pop(name, None)
+        attrs = values
+
         _check_single_instance(serializer, serializer.instance, self)
         self.enforce_required_fields(attrs)
         queryset = self.queryset

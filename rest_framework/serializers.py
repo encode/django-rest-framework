@@ -1730,32 +1730,38 @@ class ModelSerializer(Serializer):
         """
         info = model_meta.get_field_info(self.Meta.model)
         default_manager = self.Meta.model._default_manager
-        field_names = [field.source for field in self.fields.values()]
+
+        # Map the model field names to the serializer field names, which are
+        # different if `source=<>` is set. If several fields share a source
+        # then prefer a writable one.
+        source_map = {}
+        for field in (*self._writable_fields, *self.fields.values()):
+            source_map.setdefault(field.source, field.field_name)
 
         validators = []
 
         for field_name, field in info.fields_and_pk.items():
-            if field.unique_for_date and field_name in field_names:
+            if field.unique_for_date and field_name in source_map:
                 validator = UniqueForDateValidator(
                     queryset=default_manager,
-                    field=field_name,
-                    date_field=field.unique_for_date
+                    field=source_map[field_name],
+                    date_field=source_map.get(field.unique_for_date, field.unique_for_date)
                 )
                 validators.append(validator)
 
-            if field.unique_for_month and field_name in field_names:
+            if field.unique_for_month and field_name in source_map:
                 validator = UniqueForMonthValidator(
                     queryset=default_manager,
-                    field=field_name,
-                    date_field=field.unique_for_month
+                    field=source_map[field_name],
+                    date_field=source_map.get(field.unique_for_month, field.unique_for_month)
                 )
                 validators.append(validator)
 
-            if field.unique_for_year and field_name in field_names:
+            if field.unique_for_year and field_name in source_map:
                 validator = UniqueForYearValidator(
                     queryset=default_manager,
-                    field=field_name,
-                    date_field=field.unique_for_year
+                    field=source_map[field_name],
+                    date_field=source_map.get(field.unique_for_year, field.unique_for_year)
                 )
                 validators.append(validator)
 
