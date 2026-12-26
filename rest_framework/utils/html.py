@@ -49,18 +49,18 @@ def parse_html_list(dictionary, prefix='', default=None):
     """
     ret = {}
     regex = re.compile(r'^%s\[([0-9]+)\](.*)$' % re.escape(prefix))
-    for field, value in dictionary.items():
+    for field in dictionary:
         match = regex.match(field)
         if not match:
             continue
         index, key = match.groups()
         index = int(index)
         if not key:
-            ret[index] = value
-        elif isinstance(ret.get(index), dict):
-            ret[index][key] = value
+            ret[index] = dictionary[field]
         else:
-            ret[index] = MultiValueDict({key: [value]})
+            if not isinstance(ret.get(index), dict):
+                ret[index] = MultiValueDict()
+            ret[index].setlist(key, dictionary.getlist(field))
 
     # return the items of the ``ret`` dict, sorted by key, or ``default`` if the dict is empty
     return [ret[item] for item in sorted(ret)] if ret else default

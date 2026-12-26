@@ -1,4 +1,5 @@
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import models
 from django.http import QueryDict
 from django.test import TestCase
@@ -207,6 +208,66 @@ class TestNestedSerializerWithList:
 
         assert serializer.is_valid()
         assert serializer.validated_data['nested']['example'] == [1, 2]
+
+
+class TestNestedSerializerWithManyAndList:
+    def setup_method(self):
+        class NestedSerializer(serializers.Serializer):
+            example = serializers.MultipleChoiceField(choices=[1, 2, 3])
+            tags = serializers.ListField(child=serializers.CharField())
+
+        class TestSerializer(serializers.Serializer):
+            nested = NestedSerializer(many=True)
+
+        self.Serializer = TestSerializer
+
+    def test_nested_many_serializer_with_list_json(self):
+        input_data = {
+            'nested': [
+                {'example': [1, 2], 'tags': ['a', 'b']},
+                {'example': [3], 'tags': ['c']},
+            ]
+        }
+        serializer = self.Serializer(data=input_data)
+
+        assert serializer.is_valid(), serializer.errors
+        assert serializer.validated_data['nested'] == [
+            {'example': [1, 2], 'tags': ['a', 'b']},
+            {'example': [3], 'tags': ['c']},
+        ]
+
+    def test_nested_many_serializer_with_list_multipart(self):
+        input_data = QueryDict(
+            'nested[0]example=1&nested[0]example=2'
+            '&nested[0]tags=a&nested[0]tags=b'
+            '&nested[1]example=3&nested[1]tags=c'
+        )
+        serializer = self.Serializer(data=input_data)
+
+        assert serializer.is_valid(), serializer.errors
+        assert serializer.validated_data['nested'] == [
+            {'example': [1, 2], 'tags': ['a', 'b']},
+            {'example': [3], 'tags': ['c']},
+        ]
+
+    def test_nested_many_serializer_with_files_multipart(self):
+        class FileItemSerializer(serializers.Serializer):
+            files = serializers.ListField(child=serializers.FileField())
+
+        class ParentSerializer(serializers.Serializer):
+            items = FileItemSerializer(many=True)
+
+        file_a = SimpleUploadedFile('a.txt', b'first')
+        file_b = SimpleUploadedFile('b.txt', b'second')
+        input_data = QueryDict(mutable=True)
+        input_data.setlist('items[0]files', [file_a, file_b])
+
+        serializer = ParentSerializer(data=input_data)
+
+        assert serializer.is_valid(), serializer.errors
+        assert serializer.validated_data['items'] == [
+            {'files': [file_a, file_b]},
+        ]
 
 
 class TestNotRequiredNestedSerializerWithMany:
