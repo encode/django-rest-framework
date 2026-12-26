@@ -1088,6 +1088,7 @@ class TestIPAddressField(FieldValues):
         '2001:cdba::3257:9652': '2001:cdba::3257:9652',
         ' 127.0.0.1 ': '127.0.0.1',
         ' 2001:cdba::3257:9652 ': '2001:cdba::3257:9652',
+        '::ffff:192.0.2.1': '192.0.2.1',
     }
     invalid_inputs = {
         '127001': ['Enter a valid IPv4 or IPv6 address.'],
@@ -1125,6 +1126,7 @@ class TestIPv6AddressField(FieldValues):
         '2001:cdba:0:0:0:0:3257:9652': '2001:cdba::3257:9652',
         '2001:cdba::3257:9652': '2001:cdba::3257:9652',
         '2001:cdba::3257:9652\n': '2001:cdba::3257:9652',
+        '::ffff:192.0.2.1': '::ffff:192.0.2.1',
     }
     invalid_inputs = {
         '2001:::9652': ['Enter a valid IPv4 or IPv6 address.'],
