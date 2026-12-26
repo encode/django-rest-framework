@@ -10,7 +10,8 @@ from django.test import TestCase
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.validators import (
-    BaseUniqueForValidator, UniqueTogetherValidator, UniqueValidator, qs_exists
+    BaseUniqueForValidator, UniqueForDateValidator, UniqueTogetherValidator,
+    UniqueValidator, qs_exists
 )
 
 
@@ -1502,6 +1503,135 @@ class TestHiddenFieldUniquenessForDateValidation(TestCase):
                     validators = [<UniqueForDateValidator(queryset=HiddenFieldUniqueForDateModel.objects.all(), field='slug', date_field='published')>]
         """)
         assert repr(serializer) == expected
+
+
+class UniqueForRangeModel(models.Model):
+    slug = models.CharField(max_length=100, unique_for_date='published')
+    title = models.CharField(max_length=100, unique_for_month='published')
+    code = models.CharField(max_length=100, unique_for_year='published')
+    published = models.DateField()
+
+
+class TestUniqueForRangeRenamedFields(TestCase):
+    """
+    The validators should work if the serializer fields have a `source` and
+    so a different name than the model fields.
+    """
+    def setUp(self):
+        self.instance = UniqueForRangeModel.objects.create(
+            slug='slug', title='title', code='code', published='2000-01-01'
+        )
+
+    def get_serializer(self, **kwargs):
+        class RenamedSerializer(serializers.ModelSerializer):
+            my_slug = serializers.CharField(source='slug')
+            my_title = serializers.CharField(source='title')
+            date = serializers.DateField(source='published', required=False)
+
+            class Meta:
+                model = UniqueForRangeModel
+                fields = ['my_slug', 'my_title', 'my_code', 'date']
+                extra_kwargs = {'my_code': {'source': 'code'}}
+
+        return RenamedSerializer(**kwargs)
+
+    def test_not_unique(self):
+        data = {'my_slug': 'slug', 'my_title': 'title', 'my_code': 'code', 'date': '2000-01-01'}
+        for name, expected in (
+            ('my_slug', 'This field must be unique for the "date" date.'),
+            ('my_title', 'This field must be unique for the "date" month.'),
+            ('my_code', 'This field must be unique for the "date" year.'),
+        ):
+            others = {key: 'other' for key in data if key not in (name, 'date')}
+            serializer = self.get_serializer(data={**data, **others})
+            assert not serializer.is_valid()
+            assert serializer.errors == {name: [expected]}
+
+    def test_unique(self):
+        data = {'my_slug': 'slug', 'my_title': 'title', 'my_code': 'code', 'date': '2001-02-02'}
+        serializer = self.get_serializer(data=data)
+        assert serializer.is_valid(), serializer.errors
+        assert serializer.validated_data == {
+            'slug': 'slug',
+            'title': 'title',
+            'code': 'code',
+            'published': datetime.date(2001, 2, 2)
+        }
+
+    def test_updated_instance_excluded(self):
+        data = {'my_slug': 'slug', 'my_title': 'title', 'my_code': 'code', 'date': '2000-01-01'}
+        serializer = self.get_serializer(instance=self.instance, data=data)
+        assert serializer.is_valid(), serializer.errors
+
+    def test_missing_date_field(self):
+        data = {'my_slug': 'slug', 'my_title': 'title', 'my_code': 'code'}
+        serializer = self.get_serializer(data=data)
+        assert not serializer.is_valid()
+        assert serializer.errors == {'date': ['This field is required.']}
+
+    def test_explicit_validator(self):
+        class ExplicitSerializer(serializers.ModelSerializer):
+            my_slug = serializers.CharField(source='slug')
+
+            class Meta:
+                model = UniqueForRangeModel
+                fields = ['my_slug', 'published']
+                validators = [
+                    UniqueForDateValidator(
+                        queryset=UniqueForRangeModel.objects.all(),
+                        field='my_slug',
+                        date_field='published'
+                    )
+                ]
+
+        serializer = ExplicitSerializer(data={'my_slug': 'slug', 'published': '2000-01-02'})
+        assert serializer.is_valid(), serializer.errors
+
+        serializer = ExplicitSerializer(data={'my_slug': 'slug', 'published': '2000-01-01'})
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'my_slug': ['This field must be unique for the "published" date.']
+        }
+
+    def test_swapped_names(self):
+        """
+        A field can have the name of another model field.
+        """
+        class SwappedSerializer(serializers.ModelSerializer):
+            title = serializers.CharField(source='slug', required=False)
+            slug = serializers.CharField(source='title')
+
+            class Meta:
+                model = UniqueForRangeModel
+                fields = ['title', 'slug', 'published']
+
+        serializer = SwappedSerializer(data={'title': 'slug', 'slug': 'x', 'published': '2000-01-01'})
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'title': ['This field must be unique for the "published" date.']
+        }
+
+        serializer = SwappedSerializer(data={'slug': 'x', 'published': '2000-01-01'})
+        assert not serializer.is_valid()
+        assert serializer.errors == {'title': ['This field is required.']}
+
+    def test_read_only_field_with_same_source(self):
+        """
+        Errors should be reported on the writable field.
+        """
+        class DuplicateSourceSerializer(serializers.ModelSerializer):
+            label = serializers.CharField(source='slug', read_only=True)
+
+            class Meta:
+                model = UniqueForDateModel
+                fields = ['label', 'slug', 'published']
+
+        UniqueForDateModel.objects.create(slug='slug', published='2000-01-01')
+        serializer = DuplicateSourceSerializer(data={'slug': 'slug', 'published': '2000-01-01'})
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'slug': ['This field must be unique for the "published" date.']
+        }
 
 
 class ValidatorsTests(TestCase):
