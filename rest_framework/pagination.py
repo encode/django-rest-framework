@@ -359,7 +359,9 @@ class LimitOffsetPagination(BasePagination):
 
         if self.count == 0 or self.offset > self.count:
             return []
-        return list(queryset[self.offset:self.offset + self.limit])
+        # Cap the upper bound at `count` so a huge `limit` can't overflow the database integer.
+        upper_bound = min(self.offset + self.limit, self.count)
+        return list(queryset[self.offset:upper_bound])
 
     def get_paginated_response(self, data):
         return Response({
