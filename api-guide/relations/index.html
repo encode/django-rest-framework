@@ -3791,6 +3791,33 @@ class Note(models.Model):
 <code>ManyToManyField</code> with a through model, be sure to set <code>read_only</code>
 to <code>True</code>.</p>
 <p>If you wish to represent <a href="https://docs.djangoproject.com/en/stable/topics/db/models/#intermediary-manytomany">extra fields on a through model</a> then you may serialize the through model as <a href="https://www.django-rest-framework.org/api-guide/serializers/#dealing-with-nested-objects">a nested object</a>.</p>
+<p>The nested serializer needs the through model instances. Set its <code>source</code> to the reverse relationship from the parent model to the through model, not to the <code>ManyToManyField</code>. For example, given the following models:</p>
+<div class="language-text highlight"><pre><span></span><code>class Person(models.Model):
+    name = models.CharField(max_length=100)
+
+class Group(models.Model):
+    name = models.CharField(max_length=100)
+    members = models.ManyToManyField(Person, through='Membership')
+
+class Membership(models.Model):
+    person = models.ForeignKey(Person, on_delete=models.CASCADE)
+    group = models.ForeignKey(Group, on_delete=models.CASCADE)
+    date_joined = models.DateField()
+</code></pre></div>
+<p>The following serializers include the extra <code>date_joined</code> field in <code>members</code>:</p>
+<div class="language-text highlight"><pre><span></span><code>class MembershipSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Membership
+        fields = ['person', 'date_joined']
+
+class GroupSerializer(serializers.ModelSerializer):
+    members = MembershipSerializer(source='membership_set', many=True, read_only=True)
+
+    class Meta:
+        model = Group
+        fields = ['name', 'members']
+</code></pre></div>
+<p>Without the <code>source</code> argument, the nested serializer receives the <code>Person</code> instances from <code>group.members</code>. They have no <code>date_joined</code> attribute, so serializing raises an <code>AttributeError</code>.</p>
 <hr />
 <h2 id="third-party-packages">Third Party Packages<a class="headerlink" href="#third-party-packages" title="Permanent link">&para;</a></h2>
 <p>The following third party packages are also available.</p>
