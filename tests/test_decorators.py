@@ -1,3 +1,5 @@
+import inspect
+
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django.test import TestCase
@@ -246,6 +248,43 @@ class DecoratorTestCase(TestCase):
             return Response({})
 
         assert isinstance(view.cls.schema, CustomSchema)
+
+    def test_api_view_wrapped(self):
+        """
+        The original function should be available as `__wrapped__`.
+        """
+        def func(request, pk, *, flag=False):
+            return Response({'pk': pk})
+
+        view = api_view(['GET'])(func)
+
+        assert view.__wrapped__ is func
+        assert inspect.unwrap(view) is func
+        assert inspect.signature(view) == inspect.signature(func)
+
+        # Calling the view should still go through `APIView`.
+        response = view(self.factory.get('/'), pk=1)
+        assert response.data == {'pk': 1}
+        response = view(self.factory.post('/'), pk=1)
+        assert response.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
+
+    def test_api_view_wrapped_with_policy_decorators(self):
+        """
+        Policy decorators return the function they're given, so `__wrapped__`
+        should be the original function when they're used with `@api_view`.
+        """
+        def func(request):
+            return Response({})
+
+        view = api_view(['GET'])(
+            renderer_classes([JSONRenderer])(
+                permission_classes([IsAuthenticated])(func)
+            )
+        )
+
+        assert view.__wrapped__ is func
+        assert view.cls.permission_classes == [IsAuthenticated]
+        assert view.csrf_exempt is True
 
     def test_incorrect_decorator_order_permission_classes(self):
         """
