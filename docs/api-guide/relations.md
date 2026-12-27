@@ -613,6 +613,36 @@ to ``True``.
 
 If you wish to represent [extra fields on a through model][django-intermediary-manytomany] then you may serialize the through model as [a nested object][dealing-with-nested-objects].
 
+The nested serializer needs the through model instances. Set its `source` to the reverse relationship from the parent model to the through model, not to the `ManyToManyField`. For example, given the following models:
+
+    class Person(models.Model):
+        name = models.CharField(max_length=100)
+
+    class Group(models.Model):
+        name = models.CharField(max_length=100)
+        members = models.ManyToManyField(Person, through='Membership')
+
+    class Membership(models.Model):
+        person = models.ForeignKey(Person, on_delete=models.CASCADE)
+        group = models.ForeignKey(Group, on_delete=models.CASCADE)
+        date_joined = models.DateField()
+
+The following serializers include the extra `date_joined` field in `members`:
+
+    class MembershipSerializer(serializers.ModelSerializer):
+        class Meta:
+            model = Membership
+            fields = ['person', 'date_joined']
+
+    class GroupSerializer(serializers.ModelSerializer):
+        members = MembershipSerializer(source='membership_set', many=True, read_only=True)
+
+        class Meta:
+            model = Group
+            fields = ['name', 'members']
+
+Without the `source` argument, the nested serializer receives the `Person` instances from `group.members`. They have no `date_joined` attribute, so serializing raises an `AttributeError`.
+
 ---
 
 ## Third Party Packages

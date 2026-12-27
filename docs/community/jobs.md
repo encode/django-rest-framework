@@ -18,7 +18,7 @@ Looking for a new Django REST Framework related role? On this site we provide a 
 * [https://remoteok.com/remote-django-jobs][remoteok-com]
 * [https://www.remotepython.com/jobs/][remotepython-com]
 * [https://www.pyjobs.com/][pyjobs-com]
-* [https://jobsinpython.com/remote-django-jobs/][jobsinpython-com]
+* [https://jobsinpython.com/django-jobs/][jobsinpython-com]
 
 
 Know of any other great resources for Django REST Framework jobs that are missing in our list? Please [submit a pull request][submit-pr] or [email us][anna-email].
@@ -39,6 +39,7 @@ Wonder how else you can help? One of the best ways you can help Django REST Fram
 [remoteok-com]: https://remoteok.com/remote-django-jobs
 [remotepython-com]: https://www.remotepython.com/jobs/
 [pyjobs-com]: https://www.pyjobs.com/
+[jobsinpython-com]: https://jobsinpython.com/django-jobs/
 [sponsors]: https://fund.django-rest-framework.org/topics/funding/#our-sponsors
 [submit-pr]: https://github.com/encode/django-rest-framework
 [anna-email]: mailto:anna@django-rest-framework.org
