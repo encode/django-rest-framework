@@ -563,6 +563,10 @@ class AutoSchema(ViewInspector):
         map field validators
         """
         for v in field.validators:
+            # Django allows the limit value of a validator to be a callable.
+            limit_value = getattr(v, 'limit_value', None)
+            if callable(limit_value):
+                limit_value = limit_value()
             # "Formats such as "email", "uuid", and so on, MAY be used even though undefined by this specification."
             # https://github.com/OAI/OpenAPI-Specification/blob/main/versions/3.0.2.md#data-types
             if isinstance(v, EmailValidator):
@@ -577,16 +581,16 @@ class AutoSchema(ViewInspector):
                 attr_name = 'maxLength'
                 if isinstance(field, serializers.ListField):
                     attr_name = 'maxItems'
-                schema[attr_name] = v.limit_value
+                schema[attr_name] = limit_value
             elif isinstance(v, MinLengthValidator):
                 attr_name = 'minLength'
                 if isinstance(field, serializers.ListField):
                     attr_name = 'minItems'
-                schema[attr_name] = v.limit_value
+                schema[attr_name] = limit_value
             elif isinstance(v, MaxValueValidator):
-                schema['maximum'] = v.limit_value
+                schema['maximum'] = limit_value
             elif isinstance(v, MinValueValidator):
-                schema['minimum'] = v.limit_value
+                schema['minimum'] = limit_value
             elif isinstance(v, DecimalValidator) and \
                     not getattr(field, 'coerce_to_string', api_settings.COERCE_DECIMAL_TO_STRING):
                 if v.decimal_places:
