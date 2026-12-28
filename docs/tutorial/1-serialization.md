@@ -264,6 +264,9 @@ It's important to remember that `ModelSerializer` classes don't do anything part
 Let's see how we can write some API views using our new Serializer class.
 For the moment we won't use any of REST framework's other features, we'll just write the views as regular Django views.
 
+!!! note
+    The tutorial repository's default branch contains the completed tutorial implementation and may not match every intermediate implementation shown in this section. When following the tutorial, use the code shown here for the current step. The repository may use a later API for the corresponding endpoint as described in [Tutorial 6: Viewsets and Routers][viewsets].
+
 Edit the `snippets/views.py` file, and add the following.
 
 ```python
@@ -451,5 +454,6 @@ We'll see how we can start to improve things in [part 2 of the tutorial][tut-2].
 [repo]: https://github.com/encode/rest-framework-tutorial
 [venv]: https://docs.python.org/3/library/venv.html
 [tut-2]: 2-requests-and-responses.md
+[viewsets]: 6-viewsets-and-routers.md
 [HTTPie]: https://github.com/httpie/httpie#installation
 [curl]: https://curl.haxx.se/
