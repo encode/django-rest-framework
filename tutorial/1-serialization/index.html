@@ -3082,6 +3082,10 @@ Open the file <code>snippets/serializers.py</code> again, and replace the <code>
 <h2 id="writing-regular-django-views-using-our-serializer">Writing regular Django views using our Serializer<a class="headerlink" href="#writing-regular-django-views-using-our-serializer" title="Permanent link">&para;</a></h2>
 <p>Let's see how we can write some API views using our new Serializer class.
 For the moment we won't use any of REST framework's other features, we'll just write the views as regular Django views.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The tutorial repository's default branch contains the completed tutorial implementation and may not match every intermediate implementation shown in this section. When following the tutorial, use the code shown here for the current step. The repository may use a later API for the corresponding endpoint as described in <a href="../6-viewsets-and-routers/">Tutorial 6: Viewsets and Routers</a>.</p>
+</div>
 <p>Edit the <code>snippets/views.py</code> file, and add the following.</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">django.http</span><span class="w"> </span><span class="kn">import</span> <span class="n">HttpResponse</span><span class="p">,</span> <span class="n">JsonResponse</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">django.views.decorators.csrf</span><span class="w"> </span><span class="kn">import</span> <span class="n">csrf_exempt</span>
