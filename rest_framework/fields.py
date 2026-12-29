@@ -986,6 +986,8 @@ class FloatField(Field):
                 MinValueValidator(self.min_value, message=message))
 
     def to_internal_value(self, data):
+        if isinstance(data, bool):
+            self.fail('invalid')
 
         if isinstance(data, str) and len(data) > self.MAX_STRING_LENGTH:
             self.fail('max_string_length')
