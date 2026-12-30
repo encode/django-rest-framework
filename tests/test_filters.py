@@ -317,6 +317,62 @@ class SearchFilterTests(TestCase):
             {'id': 11, 'title': 'A title', 'text': 'The long text'},
         ]
 
+    def test_search_rejects_too_many_terms(self):
+        class SearchListView(generics.ListAPIView):
+            queryset = SearchFilterModel.objects.all()
+            serializer_class = SearchFilterSerializer
+            filter_backends = (filters.SearchFilter,)
+            search_fields = ('title', 'text')
+
+        view = SearchListView.as_view()
+        max_terms = filters.SearchFilter.max_search_terms
+        assert max_terms == 32
+
+        response = view(factory.get('/', {'search': ' '.join(['z'] * max_terms)}))
+        assert response.status_code == 200
+        assert len(response.data) == 10
+
+        response = view(factory.get('/', {'search': ','.join(['z'] * (max_terms + 1))}))
+        assert response.status_code == 400
+        assert response.data == ['Search may not contain more than 32 terms.']
+
+    def test_search_max_terms_can_be_customized(self):
+        class CustomSearchFilter(filters.SearchFilter):
+            max_search_terms = 1
+
+        class SearchListView(generics.ListAPIView):
+            queryset = SearchFilterModel.objects.all()
+            serializer_class = SearchFilterSerializer
+            filter_backends = (CustomSearchFilter,)
+            search_fields = ('title', 'text')
+
+        view = SearchListView.as_view()
+
+        # A quoted phrase is a single term.
+        response = view(factory.get('/', {'search': '"long text"'}))
+        assert response.status_code == 200
+        assert response.data == [
+            {'id': 11, 'title': 'A title', 'text': 'The long text'},
+        ]
+
+        response = view(factory.get('/', {'search': 'long text'}))
+        assert response.status_code == 400
+
+    def test_search_max_terms_can_be_disabled(self):
+        class CustomSearchFilter(filters.SearchFilter):
+            max_search_terms = None
+
+        class SearchListView(generics.ListAPIView):
+            queryset = SearchFilterModel.objects.all()
+            serializer_class = SearchFilterSerializer
+            filter_backends = (CustomSearchFilter,)
+            search_fields = ('title', 'text')
+
+        view = SearchListView.as_view()
+        response = view(factory.get('/', {'search': ' '.join(['z'] * 100)}))
+        assert response.status_code == 200
+        assert len(response.data) == 10
+
 
 @pytest.mark.requires_postgres
 class SearchFilterFullTextTests(TestCase):

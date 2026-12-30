@@ -237,6 +237,13 @@ For example:
 
 By default, the search parameter is named `'search'`, but this may be overridden with the `SEARCH_PARAM` setting in the `REST_FRAMEWORK` configuration.
 
+A search may contain at most 32 terms by default, where a quoted phrase counts as a single term. Requests with more terms are rejected with a `400 Bad Request` response. Each term adds a condition for every search field to the database query, so this limit bounds the cost of a single request. To change the limit, subclass `SearchFilter` and set the `max_search_terms` attribute, or set it to `None` to remove the limit:
+
+    from rest_framework import filters
+
+    class CustomSearchFilter(filters.SearchFilter):
+        max_search_terms = 100
+
 !!! warning
     When passing a regex to the filter via the `$` prefix or performing a `iregex` lookup, beware of maliciously crafted regular expressions that may lead to excessive CPU consumption and denial of service (DoS). Consider avoiding regex search for untrusted clients, and familiarize yourself with risky patterns (e.g., catastrophic backtracking).
 
