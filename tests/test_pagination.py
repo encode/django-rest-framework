@@ -767,6 +767,47 @@ class CursorPaginationTestsMixin:
         assert previous_url is not None
         assert next_url is None
 
+    def test_cursor_pagination_previous_from_partial_final_page(self):
+        # The final page has fewer items than the page size, and they all
+        # share the same position.
+        url = '/?page_size=7'
+        while url is not None:
+            final_url = url
+            (previous, current, next, previous_url, url) = self.get_pages(url)
+
+        assert previous == [7, 7, 8, 9, 9, 9, 9]
+        assert current == [9, 9]
+        assert next is None
+
+        # Following the previous links back to the start doesn't skip any items.
+        items = []
+        url = final_url
+        while url is not None:
+            (previous, current, next, url, next_url) = self.get_pages(url)
+            items = current + items
+
+        assert items == [
+            1, 1, 1, 1, 1,
+            1, 2, 3, 4, 4,
+            4, 4, 5, 6, 7,
+            7, 7, 7, 7, 7,
+            7, 7, 7, 8, 9,
+            9, 9, 9, 9, 9
+        ]
+
+    def test_cursor_pagination_next_from_partial_first_page(self):
+        # Paging backwards from the end, the first page has fewer items than
+        # the page size, and they all share the same position.
+        self.pagination.base_url = '/?page_size=7'
+        cursor = pagination.Cursor(reverse=True, offset=0, position=None)
+        url = self.pagination.encode_cursor(cursor)
+        while url is not None:
+            (previous, current, next, url, next_url) = self.get_pages(url)
+
+        assert previous is None
+        assert current == [1, 1]
+        assert next == [1, 1, 1, 1, 2, 3, 4]
+
     def test_cursor_pagination_with_page_size(self):
         (previous, current, next, previous_url, next_url) = self.get_pages('/?page_size=20')
 
