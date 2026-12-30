@@ -307,6 +307,29 @@ class BlankUniquenessTogetherSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
+class BlankNonTextUniquenessTogetherModel(models.Model):
+    """
+    Used to ensure that `blank=True` non-text fields which are part of a
+    unique_together constraint stay required when they are not nullable.
+
+    Django falls back to `None` for an omitted blank non-text field, but
+    `None` cannot be saved to a non-nullable column, so the serializer
+    must not default to it; the field stays required instead. Provided
+    values are still validated for uniqueness.
+    """
+    race_name = models.CharField(max_length=100)
+    position = models.IntegerField(blank=True)
+
+    class Meta:
+        unique_together = ('race_name', 'position')
+
+
+class BlankNonTextUniquenessTogetherSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BlankNonTextUniquenessTogetherModel
+        fields = '__all__'
+
+
 class TestUniquenessTogetherValidation(TestCase):
     def setUp(self):
         self.instance = UniquenessTogetherModel.objects.create(
@@ -751,6 +774,38 @@ class TestUniquenessTogetherValidation(TestCase):
         assert serializer.is_valid(), serializer.errors
         instance = serializer.save()
         assert instance.race_name == ''
+
+    def test_blank_non_text_fields_stay_required_when_not_nullable(self):
+        # A `blank=True` non-text field that is part of the uniqueness
+        # constraint falls back to `None` in Django, but `None` cannot be
+        # saved when the field is not nullable, so it must stay required
+        # rather than validating and then failing on `save()`.
+        serializer = BlankNonTextUniquenessTogetherSerializer()
+        field = serializer.fields['position']
+        assert field.required is True
+
+        serializer = BlankNonTextUniquenessTogetherSerializer(
+            data={'race_name': 'Paris Marathon'}
+        )
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'position': ['This field is required.']
+        }
+
+    def test_validation_for_provided_blank_non_text_fields(self):
+        # A provided value for a blank non-text field is still validated
+        # for uniqueness.
+        BlankNonTextUniquenessTogetherModel.objects.create(
+            race_name='Paris Marathon', position=1
+        )
+        data = {'race_name': 'Paris Marathon', 'position': 1}
+        serializer = BlankNonTextUniquenessTogetherSerializer(data=data)
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'non_field_errors': [
+                'The fields race_name, position must make a unique set.'
+            ]
+        }
 
     def test_validation_for_missing_blank_fields(self):
         # An omitted blank field is validated using its empty string default,
