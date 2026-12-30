@@ -4496,11 +4496,11 @@ explicitly declare the <code>BooleanField</code> on the serializer class, or use
 <h3 id="ipaddressfield">IPAddressField<a class="headerlink" href="#ipaddressfield" title="Permanent link">&para;</a></h3>
 <p>A field that ensures the input is a valid IPv4 or IPv6 string.</p>
 <p>Corresponds to <code>django.forms.fields.IPAddressField</code> and <code>django.forms.fields.GenericIPAddressField</code>.</p>
-<p><strong>Signature</strong>: <code>IPAddressField(protocol='both', unpack_ipv4=False, **options)</code></p>
+<p><strong>Signature</strong>: <code>IPAddressField(protocol='both', **options)</code></p>
 <ul>
 <li><code>protocol</code> Limits valid inputs to the specified protocol. Accepted values are 'both' (default), 'IPv4' or 'IPv6'. Matching is case-insensitive.</li>
-<li><code>unpack_ipv4</code> Unpacks IPv4 mapped addresses like ::ffff:192.0.2.1. If this option is enabled that address would be unpacked to 192.0.2.1. Default is disabled. Can only be used when protocol is set to 'both'.</li>
 </ul>
+<p>When <code>protocol</code> is <code>'both'</code>, IPv4-mapped addresses like <code>::ffff:192.0.2.1</code> are unpacked to <code>192.0.2.1</code>. With <code>protocol='IPv6'</code> they are kept as they are. Unlike Django's <code>GenericIPAddressField</code>, this field has no <code>unpack_ipv4</code> argument.</p>
 <hr />
 <h2 id="numeric-fields">Numeric fields<a class="headerlink" href="#numeric-fields" title="Permanent link">&para;</a></h2>
 <h3 id="integerfield">IntegerField<a class="headerlink" href="#integerfield" title="Permanent link">&para;</a></h3>
