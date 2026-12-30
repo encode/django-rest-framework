@@ -11,7 +11,7 @@ from django.core.validators import (
 from django.db import models
 from django.utils.encoding import force_str
 
-from rest_framework import exceptions, renderers, serializers
+from rest_framework import exceptions, parsers, renderers, serializers
 from rest_framework.compat import inflection, uritemplate
 from rest_framework.fields import _UnvalidatedField, empty
 from rest_framework.settings import api_settings
@@ -655,6 +655,36 @@ class AutoSchema(ViewInspector):
     def get_reference(self, serializer):
         return {'$ref': f'#/components/schemas/{self.get_component_name(serializer)}'}
 
+    def _is_file_field(self, field):
+        if isinstance(field, serializers.FileField):
+            return True
+        if isinstance(field, serializers.ListField):
+            return isinstance(field.child, serializers.FileField)
+        return False
+
+    def _is_composite_field(self, field):
+        composite_types = (
+            serializers.BaseSerializer,
+            serializers.DictField,
+            serializers.JSONField,
+        )
+        if isinstance(field, composite_types):
+            return True
+        if isinstance(field, serializers.ListField):
+            return isinstance(field.child, composite_types + (serializers.ListField,))
+        return False
+
+    def _requires_multipart_request(self, serializer):
+        has_file_field = False
+        for field in serializer.fields.values():
+            if field.read_only or isinstance(field, serializers.HiddenField):
+                continue
+            if self._is_composite_field(field):
+                return False
+            if self._is_file_field(field):
+                has_file_field = True
+        return has_file_field
+
     def get_request_body(self, path, method):
         if method not in ('PUT', 'PATCH', 'POST'):
             return {}
@@ -666,6 +696,11 @@ class AutoSchema(ViewInspector):
         if not isinstance(serializer, serializers.Serializer):
             item_schema = {}
         else:
+            if (
+                parsers.MultiPartParser.media_type in self.request_media_types and
+                self._requires_multipart_request(serializer)
+            ):
+                self.request_media_types = [parsers.MultiPartParser.media_type]
             item_schema = self.get_reference(serializer)
 
         return {
