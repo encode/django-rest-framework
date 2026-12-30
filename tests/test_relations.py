@@ -211,6 +211,14 @@ class TestHyperlinkedRelatedField(APISimpleTestCase):
         msg = excinfo.value.detail[0]
         assert msg == 'Invalid hyperlink - Object does not exist.'
 
+    def test_hyperlinked_related_malformed_url(self):
+        for data in ('http://[', 'http://[::1/example/foobar/', '/example/\ud800/'):
+            with self.subTest(data=ascii(data)):
+                with pytest.raises(serializers.ValidationError) as excinfo:
+                    self.field.to_internal_value(data)
+                msg = excinfo.value.detail[0]
+                assert msg == 'Invalid hyperlink - No URL match.'
+
     def test_hyperlinked_related_internal_type_error(self):
         class Field(serializers.HyperlinkedRelatedField):
             def get_object(self, incorrect, signature):

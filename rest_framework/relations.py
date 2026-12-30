@@ -347,14 +347,18 @@ class HyperlinkedRelatedField(RelatedField):
         except AttributeError:
             self.fail('incorrect_type', data_type=type(data).__name__)
 
-        if http_prefix:
-            # If needed convert absolute URLs to relative path
-            data = parse.urlparse(data).path
-            prefix = get_script_prefix()
-            if data.startswith(prefix):
-                data = '/' + data[len(prefix):]
+        try:
+            if http_prefix:
+                # If needed convert absolute URLs to relative path
+                data = parse.urlparse(data).path
+                prefix = get_script_prefix()
+                if data.startswith(prefix):
+                    data = '/' + data[len(prefix):]
 
-        data = uri_to_iri(parse.unquote(data))
+            data = uri_to_iri(parse.unquote(data))
+        except ValueError:
+            # Malformed URLs, for example 'http://[' or a lone surrogate.
+            self.fail('no_match')
 
         try:
             match = resolve(data)
