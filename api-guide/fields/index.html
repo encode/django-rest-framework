@@ -4460,13 +4460,13 @@ explicitly declare the <code>BooleanField</code> on the serializer class, or use
 <p>The mandatory <code>regex</code> argument may either be a string, or a compiled python regular expression object.</p>
 <p>Uses Django's <code>django.core.validators.RegexValidator</code> for validation.</p>
 <h3 id="slugfield">SlugField<a class="headerlink" href="#slugfield" title="Permanent link">&para;</a></h3>
-<p>A <code>RegexField</code> that validates the input against the pattern <code>[a-zA-Z0-9_-]+</code>.</p>
-<p>Corresponds to <code>django.db.models.fields.SlugField</code>.</p>
-<p><strong>Signature:</strong> <code>SlugField(max_length=50, min_length=None, allow_blank=False)</code></p>
+<p>A <code>CharField</code> that validates the input against the pattern <code>[a-zA-Z0-9_-]+</code>.</p>
+<p>When <code>ModelSerializer</code> generates this field from a <code>django.db.models.fields.SlugField</code>, it uses the model field's <code>max_length</code> (default <code>50</code>).</p>
+<p><strong>Signature:</strong> <code>SlugField(max_length=None, min_length=None, allow_blank=False)</code></p>
 <h3 id="urlfield">URLField<a class="headerlink" href="#urlfield" title="Permanent link">&para;</a></h3>
-<p>A <code>RegexField</code> that validates the input against a URL matching pattern. Expects fully qualified URLs of the form <code>http://&lt;host&gt;/&lt;path&gt;</code>.</p>
-<p>Corresponds to <code>django.db.models.fields.URLField</code>.  Uses Django's <code>django.core.validators.URLValidator</code> for validation.</p>
-<p><strong>Signature:</strong> <code>URLField(max_length=200, min_length=None, allow_blank=False)</code></p>
+<p>A <code>CharField</code> that uses Django's <code>django.core.validators.URLValidator</code> to validate fully qualified URLs of the form <code>http://&lt;host&gt;/&lt;path&gt;</code>.</p>
+<p>When <code>ModelSerializer</code> generates this field from a <code>django.db.models.fields.URLField</code>, it uses the model field's <code>max_length</code> (default <code>200</code>).</p>
+<p><strong>Signature:</strong> <code>URLField(max_length=None, min_length=None, allow_blank=False)</code></p>
 <h3 id="uuidfield">UUIDField<a class="headerlink" href="#uuidfield" title="Permanent link">&para;</a></h3>
 <p>A field that ensures the input is a valid UUID string. The <code>to_internal_value</code> method will return a <code>uuid.UUID</code> instance. On output the field will return a string in the canonical hyphenated format, for example:</p>
 <div class="language-text highlight"><pre><span></span><code>"de305d54-75b4-431b-adb2-eb6b9e546013"
