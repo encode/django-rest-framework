@@ -780,6 +780,27 @@ class TestUniquenessTogetherValidation(TestCase):
         serializer = BlankUniquenessTogetherSerializer(data={'position': 2})
         assert serializer.is_valid(), serializer.errors
 
+    def test_blank_field_with_explicit_required(self):
+        class RequiredBlankSerializer(BlankUniquenessTogetherSerializer):
+            class Meta(BlankUniquenessTogetherSerializer.Meta):
+                extra_kwargs = {'race_name': {'required': True}}
+
+        serializer = RequiredBlankSerializer(data={'position': 1})
+        assert not serializer.is_valid()
+        assert serializer.errors == {'race_name': ['This field is required.']}
+
+        data = {'race_name': '', 'position': 1}
+        serializer = RequiredBlankSerializer(data=data)
+        assert serializer.is_valid(), serializer.errors
+        serializer.save()
+        serializer = RequiredBlankSerializer(data=data)
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'non_field_errors': [
+                'The fields race_name, position must make a unique set.'
+            ]
+        }
+
     def test_do_not_ignore_validation_for_null_fields(self):
         # None values that are not on fields part of the uniqueness constraint
         # do not cause the instance to skip validation.
@@ -999,6 +1020,34 @@ class UniqueConstraintBlankModel(models.Model):
         ]
 
 
+class UniqueConstraintDefaultsModel(models.Model):
+    position = models.IntegerField()
+    tag = models.CharField(max_length=100, blank=True)
+    status = models.CharField(max_length=100, default='new')
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                name='unique_position_tag_status',
+                fields=('position', 'tag', 'status'),
+            ),
+        ]
+
+
+class UniqueConstraintReadOnlyDefaultsModel(models.Model):
+    related = models.ForeignKey(RelatedModel, on_delete=models.CASCADE, null=True)
+    tag = models.CharField(max_length=100, blank=True)
+    status = models.CharField(max_length=100, default='new', editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                name='unique_related_tag_status',
+                fields=('related', 'tag', 'status'),
+            ),
+        ]
+
+
 class UniqueConstraintNullsDistinctModel(models.Model):
     name = models.CharField(max_length=100)
     code = models.CharField(max_length=100, null=True)
@@ -1167,6 +1216,68 @@ class TestUniqueConstraintValidation(TestCase):
         self.assertTrue(serializer.is_valid(), serializer.errors)
         result = serializer.save()
         self.assertIsInstance(result, UniqueConstraintNullableModel)
+
+    def test_explicit_required_replaces_generated_default(self):
+        class DefaultsSerializer(serializers.ModelSerializer):
+            class Meta:
+                model = UniqueConstraintDefaultsModel
+                fields = ('position', 'tag', 'status')
+
+        class RequiredSerializer(DefaultsSerializer):
+            class Meta(DefaultsSerializer.Meta):
+                extra_kwargs = {'tag': {'required': True}, 'status': {'required': True}}
+
+        serializer = RequiredSerializer(data={'position': 1})
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'tag': ['This field is required.'],
+            'status': ['This field is required.'],
+        }
+
+        data = {'position': 1, 'tag': '', 'status': 'new'}
+        serializer = RequiredSerializer(data=data)
+        assert serializer.is_valid(), serializer.errors
+        serializer.save()
+        serializer = RequiredSerializer(data=data)
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'non_field_errors': ['The fields position, tag, status must make a unique set.']
+        }
+
+        # Without `extra_kwargs`, omitted fields still use the defaults.
+        serializer = DefaultsSerializer(data={'position': 2})
+        assert serializer.is_valid(), serializer.errors
+        instance = serializer.save()
+        assert (instance.tag, instance.status) == ('', 'new')
+
+    def test_explicit_required_partial_update_keeps_values(self):
+        class RequiredSerializer(serializers.ModelSerializer):
+            class Meta:
+                model = UniqueConstraintDefaultsModel
+                fields = ('position', 'tag', 'status')
+                extra_kwargs = {'tag': {'required': True}, 'status': {'required': True}}
+
+        instance = UniqueConstraintDefaultsModel.objects.create(position=1, tag='vip', status='old')
+        serializer = RequiredSerializer(instance, data={'position': 2}, partial=True)
+        assert serializer.is_valid(), serializer.errors
+        serializer.save()
+        instance.refresh_from_db()
+        assert (instance.position, instance.tag, instance.status) == (2, 'vip', 'old')
+
+    def test_explicit_required_keeps_default_of_read_only_fields(self):
+        class ReadOnlySerializer(serializers.ModelSerializer):
+            class Meta:
+                model = UniqueConstraintReadOnlyDefaultsModel
+                fields = ('related', 'tag', 'status')
+                read_only_fields = ('tag',)
+                depth = 1
+                extra_kwargs = {name: {'required': True} for name in fields}
+
+        fields = ReadOnlySerializer().fields
+        assert all(field.read_only for field in fields.values())
+        assert {name: field.default for name, field in fields.items()} == {
+            'related': None, 'tag': '', 'status': 'new'
+        }
 
     def test_blank_unique_constraint_fields_are_not_required(self):
         serializer = UniqueConstraintBlankSerializer(data={'title': 'Bob', 'age': 1})

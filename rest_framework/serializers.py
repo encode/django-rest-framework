@@ -1579,6 +1579,14 @@ class ModelSerializer(Serializer):
         # Update `extra_kwargs` with any new options.
         for key, value in uniqueness_extra_kwargs.items():
             if key in extra_kwargs:
+                # An explicit `required=True` replaces the generated default.
+                # Read-only fields, including nested and non-editable ones, ignore
+                # `required` and keep the default.
+                model_field = model_fields[key]
+                nested = model_field.is_relation and getattr(self.Meta, 'depth', 0)
+                read_only = extra_kwargs[key].get('read_only', nested or not model_field.editable)
+                if extra_kwargs[key].get('required') and not read_only:
+                    value.pop('default', None)
                 value.update(extra_kwargs[key])
             extra_kwargs[key] = value
 
