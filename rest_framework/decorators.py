@@ -85,7 +85,15 @@ def api_view(http_method_names=None):
         WrappedAPIView.schema = getattr(func, 'schema',
                                         APIView.schema)
 
-        return WrappedAPIView.as_view()
+        view = WrappedAPIView.as_view()
+
+        # Expose the original function to introspection tools, such as
+        # `inspect.unwrap()` and `inspect.signature()`. We deliberately don't
+        # use `functools.update_wrapper()` here, as it'd also overwrite the
+        # view's other metadata and copy across the function's attributes.
+        view.__wrapped__ = func
+
+        return view
 
     return decorator
 
