@@ -536,6 +536,12 @@ class ManyRelatedField(Field):
             for item in data
         ]
 
+    def run_validators(self, value):
+        # Any 'validators' are passed to the child relation by `many_init()`.
+        for item in value:
+            self.child_relation.run_validators(item)
+        super().run_validators(value)
+
     def get_attribute(self, instance):
         # Can't have any relationships if not created
         if hasattr(instance, 'pk') and instance.pk is None:

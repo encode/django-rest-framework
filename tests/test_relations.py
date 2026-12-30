@@ -508,6 +508,24 @@ class TestManyRelatedField(APISimpleTestCase):
         mvd = MultiValueDict({'baz': ['bar1', 'bar2']})
         assert empty == self.field.get_value(mvd)
 
+    def test_validators_run_for_each_item(self):
+        def validate_not_archived(instance):
+            if instance.name == 'archived':
+                raise serializers.ValidationError('Archived objects are not allowed.')
+
+        active = MockObject(pk=1, name='active')
+        archived = MockObject(pk=2, name='archived')
+        field = serializers.PrimaryKeyRelatedField(
+            many=True,
+            queryset=MockQueryset([active, archived]),
+            validators=[validate_not_archived],
+        )
+
+        assert field.run_validation([1]) == [active]
+        with pytest.raises(serializers.ValidationError) as excinfo:
+            field.run_validation([1, 2])
+        assert excinfo.value.detail == ['Archived objects are not allowed.']
+
 
 class TestRelatedFieldGetChoicesUnhashable(APISimpleTestCase):
     def test_get_choices_with_unhashable_to_representation(self):
