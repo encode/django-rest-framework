@@ -1294,6 +1294,8 @@ class TestFloatField(FieldValues):
         '1e400': ["A valid number is required."],
         float('nan'): ["A valid number is required."],
         float('inf'): ["A valid number is required."],
+        True: ["A valid number is required."],
+        False: ["A valid number is required."],
     }
     outputs = {
         '1': 1.0,
