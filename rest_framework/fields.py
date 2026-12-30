@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from enum import Enum
 
 from django.conf import settings
+from django.core.exceptions import NON_FIELD_ERRORS as DJANGO_NON_FIELD_ERRORS
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import (
@@ -566,7 +567,13 @@ class Field:
                     raise
                 errors.extend(exc.detail)
             except DjangoValidationError as exc:
-                errors.extend(get_error_detail(exc))
+                detail = get_error_detail(exc)
+                if isinstance(detail, dict):
+                    if DJANGO_NON_FIELD_ERRORS in detail:
+                        non_field_errors = detail.pop(DJANGO_NON_FIELD_ERRORS)
+                        detail.setdefault(api_settings.NON_FIELD_ERRORS_KEY, []).extend(non_field_errors)
+                    raise ValidationError(detail)
+                errors.extend(detail)
         if errors:
             raise ValidationError(errors)
 
@@ -887,6 +894,9 @@ class IPAddressField(CharField):
     def to_internal_value(self, data):
         if not isinstance(data, str):
             self.fail('invalid', value=data)
+
+        if self.trim_whitespace:
+            data = data.strip()
 
         if ':' in data:
             try:
@@ -1545,7 +1555,7 @@ class MultipleChoiceField(ChoiceField):
         return dictionary.get(self.field_name, empty)
 
     def to_internal_value(self, data):
-        if isinstance(data, str) or not hasattr(data, '__iter__'):
+        if isinstance(data, (str, Mapping)) or not hasattr(data, '__iter__'):
             self.fail('not_a_list', input_type=type(data).__name__)
         if not self.allow_empty and len(data) == 0:
             self.fail('empty')

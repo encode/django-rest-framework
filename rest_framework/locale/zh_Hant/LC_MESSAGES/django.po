@@ -21,15 +21,15 @@ msgstr ""
 
 #: authentication.py:70
 msgid "Invalid basic header. No credentials provided."
-msgstr ""
+msgstr "Basic 標頭無效。未提供認證資訊。"
 
 #: authentication.py:73
 msgid "Invalid basic header. Credentials string should not contain spaces."
-msgstr ""
+msgstr "Basic 標頭無效。認證字串不應包含空格。"
 
 #: authentication.py:84
 msgid "Invalid basic header. Credentials not correctly base64 encoded."
-msgstr ""
+msgstr "Basic 標頭無效。認證資訊未正確以 base64 編碼。"
 
 #: authentication.py:101
 msgid "Invalid username/password."
@@ -41,16 +41,16 @@ msgstr "帳號未啟用或已被刪除。"
 
 #: authentication.py:184
 msgid "Invalid token header. No credentials provided."
-msgstr ""
+msgstr "Token 標頭無效。未提供認證資訊。"
 
 #: authentication.py:187
 msgid "Invalid token header. Token string should not contain spaces."
-msgstr ""
+msgstr "Token 標頭無效。Token 字串不應包含空格。"
 
 #: authentication.py:193
 msgid ""
 "Invalid token header. Token string should not contain invalid characters."
-msgstr ""
+msgstr "Token 標頭無效。Token 字串不應包含無效字元。"
 
 #: authentication.py:203
 msgid "Invalid token."
@@ -90,7 +90,7 @@ msgstr "密碼"
 
 #: authtoken/serializers.py:35
 msgid "Unable to log in with provided credentials."
-msgstr ""
+msgstr "無法以提供的認證資訊登入。"
 
 #: authtoken/serializers.py:38
 msgid "Must include \"username\" and \"password\"."
@@ -98,23 +98,23 @@ msgstr "必須包含使用者名稱及密碼。"
 
 #: exceptions.py:105
 msgid "A server error occurred."
-msgstr ""
+msgstr "發生伺服器錯誤。"
 
 #: exceptions.py:145
 msgid "Invalid input."
-msgstr ""
+msgstr "輸入無效。"
 
 #: exceptions.py:166
 msgid "Malformed request."
-msgstr ""
+msgstr "請求格式錯誤。"
 
 #: exceptions.py:172
 msgid "Incorrect authentication credentials."
-msgstr ""
+msgstr "認證資訊不正確。"
 
 #: exceptions.py:178
 msgid "Authentication credentials were not provided."
-msgstr ""
+msgstr "未提供認證資訊。"
 
 #: exceptions.py:184
 msgid "You do not have permission to perform this action."
@@ -131,26 +131,26 @@ msgstr "不被允許的方法 \"{method}\"。"
 
 #: exceptions.py:207
 msgid "Could not satisfy the request Accept header."
-msgstr ""
+msgstr "無法滿足請求的 Accept 標頭。"
 
 #: exceptions.py:217
 #, python-brace-format
 msgid "Unsupported media type \"{media_type}\" in request."
-msgstr ""
+msgstr "請求中不支援的媒體類型「{media_type}」。"
 
 #: exceptions.py:228
 msgid "Request was throttled."
-msgstr ""
+msgstr "請求已被限流。"
 
 #: exceptions.py:229
 #, python-brace-format
 msgid "Expected available in {wait} second."
-msgstr ""
+msgstr "預計 {wait} 秒後可用。"
 
 #: exceptions.py:230
 #, python-brace-format
 msgid "Expected available in {wait} seconds."
-msgstr ""
+msgstr "預計 {wait} 秒後可用。"
 
 #: fields.py:299 relations.py:246 relations.py:282 validators.py:137
 #: validators.py:300
@@ -163,11 +163,11 @@ msgstr "此欄位不可為null。"
 
 #: fields.py:668
 msgid "Must be a valid boolean."
-msgstr ""
+msgstr "必須是有效的布林值。"
 
 #: fields.py:732
 msgid "Not a valid string."
-msgstr ""
+msgstr "不是有效的字串。"
 
 #: fields.py:733
 msgid "This field may not be blank."
@@ -189,19 +189,19 @@ msgstr "請輸入有效的電子郵件地址。"
 
 #: fields.py:793
 msgid "This value does not match the required pattern."
-msgstr ""
+msgstr "此值不符合要求的格式。"
 
 #: fields.py:804
 msgid ""
 "Enter a valid \"slug\" consisting of letters, numbers, underscores or "
 "hyphens."
-msgstr ""
+msgstr "請輸入有效的「slug」，由字母、數字、底線或連字號組成。"
 
 #: fields.py:805
 msgid ""
 "Enter a valid \"slug\" consisting of Unicode letters, numbers, underscores, "
 "or hyphens."
-msgstr ""
+msgstr "請輸入有效的「slug」，由 Unicode 字母、數字、底線或連字號組成。"
 
 #: fields.py:820
 msgid "Enter a valid URL."
@@ -209,7 +209,7 @@ msgstr "請輸入有效的URL。"
 
 #: fields.py:833
 msgid "Must be a valid UUID."
-msgstr ""
+msgstr "必須是有效的 UUID。"
 
 #: fields.py:869
 msgid "Enter a valid IPv4 or IPv6 address."
@@ -234,10 +234,9 @@ msgid "String value too large."
 msgstr "字串長度太長。"
 
 #: fields.py:935
-#, fuzzy
 #| msgid "A valid integer is required."
 msgid "A valid biginteger is required."
-msgstr "請輸入有效的整數值。"
+msgstr "需要有效的長整數。"
 
 #: fields.py:956 fields.py:1000
 msgid "A valid number is required."
@@ -245,29 +244,29 @@ msgstr "請輸入有效的數字。"
 
 #: fields.py:960
 msgid "Integer value too large to convert to float"
-msgstr ""
+msgstr "整數值過大，無法轉換為浮點數"
 
 #: fields.py:1003
 #, python-brace-format
 msgid "Ensure that there are no more than {max_digits} digits in total."
-msgstr ""
+msgstr "請確保總位數不超過 {max_digits} 位。"
 
 #: fields.py:1004
 #, python-brace-format
 msgid "Ensure that there are no more than {max_decimal_places} decimal places."
-msgstr ""
+msgstr "請確保小數位數不超過 {max_decimal_places} 位。"
 
 #: fields.py:1005
 #, python-brace-format
 msgid ""
 "Ensure that there are no more than {max_whole_digits} digits before the "
 "decimal point."
-msgstr ""
+msgstr "請確保小數點前不超過 {max_whole_digits} 位數字。"
 
 #: fields.py:1168
 #, python-brace-format
 msgid "Datetime has wrong format. Use one of these formats instead: {format}."
-msgstr ""
+msgstr "日期時間格式錯誤。請改用以下格式之一：{format}。"
 
 #: fields.py:1169
 msgid "Expected a datetime but got a date."
@@ -276,16 +275,16 @@ msgstr "應該為日期時間格式，並非日期格式。"
 #: fields.py:1170
 #, python-brace-format
 msgid "Invalid datetime for the timezone \"{timezone}\"."
-msgstr ""
+msgstr "時區「{timezone}」的日期時間無效。"
 
 #: fields.py:1171
 msgid "Datetime value out of range."
-msgstr ""
+msgstr "日期時間值超出範圍。"
 
 #: fields.py:1253
 #, python-brace-format
 msgid "Date has wrong format. Use one of these formats instead: {format}."
-msgstr ""
+msgstr "日期格式錯誤。請改用以下格式之一：{format}。"
 
 #: fields.py:1254
 msgid "Expected a date but got a datetime."
@@ -299,12 +298,12 @@ msgstr "時間格式錯誤，請在下列格式中擇一取代：{format}。"
 #: fields.py:1382
 #, python-brace-format
 msgid "Duration has wrong format. Use one of these formats instead: {format}."
-msgstr ""
+msgstr "持續時間格式錯誤。請改用以下格式之一：{format}。"
 
 #: fields.py:1385
 #, python-brace-format
 msgid "The number of days must be between {min_days} and {max_days}."
-msgstr ""
+msgstr "天數必須介於 {min_days} 和 {max_days} 之間。"
 
 #: fields.py:1452 fields.py:1512
 #, python-brace-format
@@ -328,7 +327,7 @@ msgstr "此選項不可為空。"
 #: fields.py:1558
 #, python-brace-format
 msgid "\"{input}\" is not a valid path choice."
-msgstr ""
+msgstr "「{input}」不是有效的路徑選項。"
 
 #: fields.py:1578
 msgid "No file was submitted."
@@ -340,7 +339,7 @@ msgstr "提交的資料並不是檔案格式，請確認表單的編碼類型。
 
 #: fields.py:1580
 msgid "No filename could be determined."
-msgstr ""
+msgstr "無法確定檔案名稱。"
 
 #: fields.py:1581
 msgid "The submitted file is empty."
@@ -350,13 +349,13 @@ msgstr "沒有任何檔案被提交。"
 #, python-brace-format
 msgid ""
 "Ensure this filename has at most {max_length} characters (it has {length})."
-msgstr ""
+msgstr "請確保此檔案名稱最多 {max_length} 個字元（目前有 {length} 個）。"
 
 #: fields.py:1630
 msgid ""
 "Upload a valid image. The file you uploaded was either not an image or a "
 "corrupted image."
-msgstr ""
+msgstr "請上傳有效的圖片。您上傳的檔案不是圖片，或圖片已損壞。"
 
 #: fields.py:1668 relations.py:493 serializers.py:608
 msgid "This list may not be empty."
@@ -365,21 +364,21 @@ msgstr "此列表不可為空。"
 #: fields.py:1669 serializers.py:610
 #, python-brace-format
 msgid "Ensure this field has at least {min_length} elements."
-msgstr ""
+msgstr "請確保此欄位至少有 {min_length} 個元素。"
 
 #: fields.py:1670 serializers.py:609
 #, python-brace-format
 msgid "Ensure this field has no more than {max_length} elements."
-msgstr ""
+msgstr "請確保此欄位不超過 {max_length} 個元素。"
 
 #: fields.py:1754
 #, python-brace-format
 msgid "Expected a dictionary of items but got type \"{input_type}\"."
-msgstr ""
+msgstr "預期為項目字典，但收到類型「{input_type}」。"
 
 #: fields.py:1755
 msgid "This dictionary may not be empty."
-msgstr ""
+msgstr "此字典不得為空。"
 
 #: fields.py:1840
 msgid "Value must be valid JSON."
@@ -392,7 +391,7 @@ msgstr "搜尋"
 
 #: filters.py:64
 msgid "A search term."
-msgstr ""
+msgstr "搜尋詞。"
 
 #: filters.py:219 templates/rest_framework/filters/ordering.html:3
 msgid "Ordering"
@@ -400,7 +399,7 @@ msgstr "排序"
 
 #: filters.py:220
 msgid "Which field to use when ordering the results."
-msgstr ""
+msgstr "排序結果時使用的欄位。"
 
 #: filters.py:340
 msgid "ascending"
@@ -412,11 +411,11 @@ msgstr "降序排列"
 
 #: pagination.py:171
 msgid "A page number within the paginated result set."
-msgstr ""
+msgstr "分頁結果集中的頁碼。"
 
 #: pagination.py:176 pagination.py:343 pagination.py:534
 msgid "Number of results to return per page."
-msgstr ""
+msgstr "每頁回傳的結果數量。"
 
 #: pagination.py:186
 msgid "Invalid page."
@@ -424,15 +423,15 @@ msgstr "無效的頁面。"
 
 #: pagination.py:345
 msgid "The initial index from which to return the results."
-msgstr ""
+msgstr "回傳結果的起始索引。"
 
 #: pagination.py:525
 msgid "The pagination cursor value."
-msgstr ""
+msgstr "分頁游標值。"
 
 #: pagination.py:527
 msgid "Invalid cursor"
-msgstr ""
+msgstr "游標無效"
 
 #: relations.py:247
 #, python-brace-format
@@ -442,7 +441,7 @@ msgstr "無效的主鍵 \"{pk_value}\" - 物件不存在。"
 #: relations.py:248
 #, python-brace-format
 msgid "Incorrect type. Expected pk value, received {data_type}."
-msgstr ""
+msgstr "類型不正確。預期為 pk 值，收到 {data_type}。"
 
 #: relations.py:283
 msgid "Invalid hyperlink - No URL match."
@@ -459,12 +458,12 @@ msgstr "無效的超連結 - 物件不存在。"
 #: relations.py:286
 #, python-brace-format
 msgid "Incorrect type. Expected URL string, received {data_type}."
-msgstr ""
+msgstr "類型不正確。預期為 URL 字串，收到 {data_type}。"
 
 #: relations.py:451
 #, python-brace-format
 msgid "Object with {slug_name}={value} does not exist."
-msgstr ""
+msgstr "{slug_name}={value} 的物件不存在。"
 
 #: relations.py:452
 msgid "Invalid value."
@@ -472,20 +471,20 @@ msgstr "無效值。"
 
 #: schemas/utils.py:32
 msgid "unique integer value"
-msgstr ""
+msgstr "唯一整數值"
 
 #: schemas/utils.py:34
 msgid "UUID string"
-msgstr ""
+msgstr "UUID 字串"
 
 #: schemas/utils.py:36
 msgid "unique value"
-msgstr ""
+msgstr "唯一值"
 
 #: schemas/utils.py:38
 #, python-brace-format
 msgid "A {value_type} identifying this {name}."
-msgstr ""
+msgstr "用於識別此 {name} 的 {value_type}。"
 
 #: serializers.py:354
 #, python-brace-format
@@ -495,7 +494,7 @@ msgstr "無效的資料，應該為字典類型，並非 {datatype}。"
 #: templates/rest_framework/admin.html:116
 #: templates/rest_framework/base.html:136
 msgid "Extra Actions"
-msgstr ""
+msgstr "額外操作"
 
 #: templates/rest_framework/admin.html:130
 #: templates/rest_framework/base.html:150
@@ -504,27 +503,27 @@ msgstr "篩選"
 
 #: templates/rest_framework/base.html:37
 msgid "navbar"
-msgstr ""
+msgstr "導覽列"
 
 #: templates/rest_framework/base.html:75
 msgid "content"
-msgstr ""
+msgstr "內容"
 
 #: templates/rest_framework/base.html:78
 msgid "request form"
-msgstr ""
+msgstr "請求表單"
 
 #: templates/rest_framework/base.html:157
 msgid "main content"
-msgstr ""
+msgstr "主要內容"
 
 #: templates/rest_framework/base.html:173
 msgid "request info"
-msgstr ""
+msgstr "請求資訊"
 
 #: templates/rest_framework/base.html:177
 msgid "response info"
-msgstr ""
+msgstr "回應資訊"
 
 #: templates/rest_framework/horizontal/radio.html:4
 #: templates/rest_framework/inline/radio.html:3
@@ -536,7 +535,7 @@ msgstr "無"
 #: templates/rest_framework/inline/select_multiple.html:3
 #: templates/rest_framework/vertical/select_multiple.html:3
 msgid "No items to select."
-msgstr ""
+msgstr "沒有可選項目。"
 
 #: validators.py:75
 msgid "This field must be unique."
@@ -545,44 +544,44 @@ msgstr "此欄位必須唯一。"
 #: validators.py:136
 #, python-brace-format
 msgid "The fields {field_names} must make a unique set."
-msgstr ""
+msgstr "欄位 {field_names} 必須組成唯一集合。"
 
 #: validators.py:281
 #, python-brace-format
 msgid "Surrogate characters are not allowed: U+{code_point:X}."
-msgstr ""
+msgstr "不允許代理字元：U+{code_point:X}。"
 
 #: validators.py:372
 #, python-brace-format
 msgid "This field must be unique for the \"{date_field}\" date."
-msgstr ""
+msgstr "此欄位在「{date_field}」日期必須唯一。"
 
 #: validators.py:387
 #, python-brace-format
 msgid "This field must be unique for the \"{date_field}\" month."
-msgstr ""
+msgstr "此欄位在「{date_field}」月份必須唯一。"
 
 #: validators.py:400
 #, python-brace-format
 msgid "This field must be unique for the \"{date_field}\" year."
-msgstr ""
+msgstr "此欄位在「{date_field}」年份必須唯一。"
 
 #: versioning.py:40
 msgid "Invalid version in \"Accept\" header."
-msgstr ""
+msgstr "「Accept」標頭中的版本無效。"
 
 #: versioning.py:71
 msgid "Invalid version in URL path."
-msgstr ""
+msgstr "URL 路徑中的版本無效。"
 
 #: versioning.py:118
 msgid "Invalid version in URL path. Does not match any version namespace."
-msgstr ""
+msgstr "URL 路徑中的版本無效。不符合任何版本命名空間。"
 
 #: versioning.py:150
 msgid "Invalid version in hostname."
-msgstr ""
+msgstr "主機名稱中的版本無效。"
 
 #: versioning.py:172
 msgid "Invalid version in query parameter."
-msgstr ""
+msgstr "查詢參數中的版本無效。"
