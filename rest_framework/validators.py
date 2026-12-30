@@ -6,9 +6,12 @@ This gives us better separation of concerns, allows us to use single-step
 object creation, and makes it possible to switch between using the implicit
 `ModelSerializer` class and an equivalent explicit `Serializer` class.
 """
-from django.core.exceptions import FieldError
-from django.db import DataError
-from django.db.models import Exists
+from django.core.exceptions import FieldDoesNotExist, FieldError
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import DataError, connection
+from django.db.models import Case, Exists, Model, Q, Value, When
+from django.db.models.functions import Cast
+from django.db.models.lookups import Exact
 from django.utils.translation import gettext_lazy as _
 
 from rest_framework.exceptions import ValidationError
@@ -25,14 +28,45 @@ def qs_exists(queryset):
         return False
 
 
+def get_condition_value(model, name, value):
+    """
+    Wrap a value in a `Value` expression that has the type of the model field.
+    """
+    try:
+        field = model._meta.get_field(name)
+    except FieldDoesNotExist:
+        return value
+    if hasattr(value, 'resolve_expression'):
+        return value
+    if isinstance(value, Model):
+        value = getattr(value, field.target_field.attname) if field.is_relation else value.pk
+    if value is None and connection.vendor == 'postgresql':
+        # PostgreSQL needs an explicit type for lookups such as `__month`.
+        return Cast(Value(None), field)
+    return Value(value, field)
+
+
 def qs_exists_with_condition(queryset, condition, against):
     if condition is None:
         return qs_exists(queryset)
     try:
         # use the same query as UniqueConstraint.validate
         # https://github.com/django/django/blob/7ba2a0db20c37a5b1500434ca4ed48022311c171/django/db/models/constraints.py#L672
-        return (condition & Exists(queryset.filter(condition))).check(against)
-    except (TypeError, ValueError, DataError, FieldError):
+        exists = Exists(queryset.filter(condition))
+        try:
+            return (condition & exists).check(against)
+        except FieldError:
+            # Django can't resolve the type of some values, such as `None` or
+            # a related instance, so set it explicitly.
+            against = {
+                name: get_condition_value(queryset.model, name, value)
+                for name, value in against.items()
+            }
+            # The constraint doesn't apply if a null value makes the condition
+            # NULL, but `Q.check()` treats that as a match before Django 6.1.
+            applies = Exact(Case(When(condition, then=Value(1)), default=Value(0)), 1)
+            return (Q(applies) & exists).check(against)
+    except (TypeError, ValueError, DataError, FieldError, DjangoValidationError):
         return False
 
 
@@ -236,12 +270,14 @@ class UniqueTogetherValidator:
                 if field_name in attrs and attrs[field_name] != getattr(serializer.instance, field_name, None)
             ]
 
-        condition_sources = (serializer.fields[field_name].source for field_name in self.condition_fields)
+        # Read-only fields are not saved, so on update their value comes from
+        # the instance rather than from the field default.
+        condition_fields = (serializer.fields[field_name] for field_name in self.condition_fields)
         condition_kwargs = {
-            source: attrs.get(source)
-            if source in attrs
-            else getattr(serializer.instance, source, None)
-            for source in condition_sources
+            field.source: attrs.get(field.source)
+            if field.source in attrs and not (field.read_only and serializer.instance is not None)
+            else getattr(serializer.instance, field.source, None)
+            for field in condition_fields
         }
 
         if checked_values:

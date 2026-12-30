@@ -6,6 +6,7 @@ import pytest
 from django import VERSION as django_version
 from django.db import DataError, connection, models
 from django.test import TestCase
+from django.utils import timezone
 
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
@@ -999,6 +1000,48 @@ class UniqueConstraintBlankModel(models.Model):
         ]
 
 
+class UniqueConstraintNullConditionModel(models.Model):
+    """
+    Unique constraints with a condition on a nullable field.
+    """
+    email = models.CharField(max_length=100)
+    deleted_at = models.DateTimeField(null=True)
+    position = models.IntegerField()
+    kind = models.CharField(max_length=10, null=True)
+    day = models.DateField(null=True)
+    first = models.ForeignKey(IntegerFieldModel, related_name='+', on_delete=models.CASCADE, null=True)
+    second = models.ForeignKey(IntegerFieldModel, related_name='+', on_delete=models.CASCADE, null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                name='unique_email_if_not_deleted',
+                fields=('email',),
+                condition=models.Q(deleted_at__isnull=True),
+            ),
+            models.UniqueConstraint(
+                name='unique_position_first_without_second',
+                fields=('position', 'first'),
+                condition=models.Q(second__isnull=True),
+            ),
+            models.UniqueConstraint(
+                name='unique_position_with_second',
+                fields=('position',),
+                condition=models.Q(second__isnull=False),
+            ),
+            models.UniqueConstraint(
+                name='unique_position_if_primary',
+                fields=('position',),
+                condition=models.Q(kind='primary'),
+            ),
+            models.UniqueConstraint(
+                name='unique_position_in_january',
+                fields=('position',),
+                condition=models.Q(day__month=1),
+            ),
+        ]
+
+
 class UniqueConstraintNullsDistinctModel(models.Model):
     name = models.CharField(max_length=100)
     code = models.CharField(max_length=100, null=True)
@@ -1050,6 +1093,12 @@ class UniqueConstraintBlankSerializer(serializers.ModelSerializer):
     class Meta:
         model = UniqueConstraintBlankModel
         fields = ('title', 'age', 'tag')
+
+
+class UniqueConstraintNullConditionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UniqueConstraintNullConditionModel
+        fields = ('email', 'deleted_at', 'position', 'kind', 'day', 'first', 'second')
 
 
 class UniqueConstraintCustomMessageCodeSerializer(serializers.ModelSerializer):
@@ -1207,6 +1256,117 @@ class TestUniqueConstraintValidation(TestCase):
 
         serializer = UniqueConstraintBlankSerializer(data={'title': 'Bob', 'age': 1, 'tag': 'other'})
         self.assertTrue(serializer.is_valid(), serializer.errors)
+
+    def test_unique_constraint_condition_on_null_value(self):
+        UniqueConstraintNullConditionModel.objects.create(email='a@example.com', position=1)
+
+        serializer = UniqueConstraintNullConditionSerializer(
+            data={'email': 'a@example.com', 'position': 2, 'deleted_at': None}
+        )
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'non_field_errors': ['The fields email must make a unique set.']
+        }
+
+        # The constraint does not apply to the new object.
+        serializer = UniqueConstraintNullConditionSerializer(
+            data={'email': 'a@example.com', 'position': 2, 'deleted_at': '2026-01-01T00:00:00Z'}
+        )
+        assert serializer.is_valid(), serializer.errors
+        serializer.save()
+
+    def test_unique_constraint_condition_on_null_value_update(self):
+        UniqueConstraintNullConditionModel.objects.create(email='a@example.com', position=1)
+        deleted = UniqueConstraintNullConditionModel.objects.create(
+            email='a@example.com', position=2, deleted_at=timezone.now()
+        )
+
+        serializer = UniqueConstraintNullConditionSerializer(
+            deleted, data={'position': 3}, partial=True
+        )
+        assert serializer.is_valid(), serializer.errors
+
+        serializer = UniqueConstraintNullConditionSerializer(
+            deleted, data={'deleted_at': None}, partial=True
+        )
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'non_field_errors': ['The fields email must make a unique set.']
+        }
+
+    def test_unique_constraint_condition_on_read_only_field_update(self):
+        class ReadOnlyConditionSerializer(serializers.ModelSerializer):
+            class Meta:
+                model = UniqueConstraintNullConditionModel
+                fields = ('email', 'position', 'deleted_at')
+                read_only_fields = ('deleted_at',)
+
+        live = UniqueConstraintNullConditionModel.objects.create(email='a@example.com', position=1)
+        deleted = UniqueConstraintNullConditionModel.objects.create(
+            email='b@example.com', position=2, deleted_at=timezone.now()
+        )
+
+        # `deleted_at` stays set, so the constraint does not apply.
+        serializer = ReadOnlyConditionSerializer(deleted, data={'email': 'a@example.com', 'position': 2})
+        assert serializer.is_valid(), serializer.errors
+        serializer.save()
+
+        UniqueConstraintNullConditionModel.objects.create(email='c@example.com', position=3)
+        serializer = ReadOnlyConditionSerializer(live, data={'email': 'c@example.com', 'position': 1})
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'non_field_errors': ['The fields email must make a unique set.']
+        }
+
+    def test_unique_constraint_condition_evaluating_to_null(self):
+        UniqueConstraintNullConditionModel.objects.create(
+            email='a@example.com', position=1, kind='primary', day=datetime.date(2026, 1, 1)
+        )
+
+        serializer = UniqueConstraintNullConditionSerializer(
+            data={'email': 'b@example.com', 'position': 1, 'kind': None, 'day': None}
+        )
+        assert serializer.is_valid(), serializer.errors
+        serializer.save()
+
+        serializer = UniqueConstraintNullConditionSerializer(
+            data={'email': 'c@example.com', 'position': 1, 'kind': 'primary'}
+        )
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'non_field_errors': ['The fields position must make a unique set.']
+        }
+
+    def test_unique_constraint_condition_on_relation(self):
+        related = IntegerFieldModel.objects.create(integer=1)
+        UniqueConstraintNullConditionModel.objects.create(
+            email='a@example.com', position=1, first=related
+        )
+        UniqueConstraintNullConditionModel.objects.create(
+            email='b@example.com', position=2, second=related
+        )
+
+        serializer = UniqueConstraintNullConditionSerializer(
+            data={'email': 'c@example.com', 'position': 1, 'first': related.pk}
+        )
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'non_field_errors': ['The fields position, first must make a unique set.']
+        }
+
+        serializer = UniqueConstraintNullConditionSerializer(
+            data={'email': 'c@example.com', 'position': 2, 'second': related.pk}
+        )
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'non_field_errors': ['The fields position must make a unique set.']
+        }
+
+        serializer = UniqueConstraintNullConditionSerializer(
+            data={'email': 'c@example.com', 'position': 1, 'second': related.pk}
+        )
+        assert serializer.is_valid(), serializer.errors
+        serializer.save()
 
     def test_unique_constraint_source(self):
         class SourceUniqueConstraintSerializer(serializers.ModelSerializer):
