@@ -38,6 +38,8 @@ Methods which create a request body, such as `post`, `put` and `patch`, include 
 
 By default the available formats are `'multipart'` and `'json'`.  For compatibility with Django's existing `RequestFactory` the default format is `'multipart'`.
 
+Multipart form data cannot represent nested data. Passing a dictionary, or a list containing dictionaries or lists, as a value with the `'multipart'` format raises an `AssertionError`. Use `format='json'` to send nested data instead.
+
 To support a wider set of request formats, or change the default format, [see the configuration section][configuration].
 
 #### Explicitly encoding the request body

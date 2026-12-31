@@ -907,6 +907,15 @@ class MultiPartRenderer(BaseRenderer):
                     "You may want to consider using format='json' in this "
                     "test case." % key
                 )
+                if isinstance(value, (list, tuple)):
+                    assert not any(
+                        isinstance(item, (dict, list, tuple)) for item in value
+                    ), (
+                        "Test data contained a list with nested values for "
+                        "key '%s', but multipart uploads do not support "
+                        "nested data. You may want to consider using "
+                        "format='json' in this test case." % key
+                    )
         return encode_multipart(self.BOUNDARY, data)
 
 
