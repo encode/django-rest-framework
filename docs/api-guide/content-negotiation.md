@@ -34,7 +34,9 @@ For more information on the `HTTP Accept` header, see [RFC 2616][accept-header]
 
 
 !!! note
-    "q" values are not taken into account by REST framework when determining preference.  The use of "q" values negatively impacts caching, and in the author's opinion they are an unnecessary and overcomplicated approach to content negotiation.
+    Non-zero "q" values are not taken into account by REST framework when determining renderer preference.  The use of "q" values for preference ranking negatively impacts caching, and in the author's opinion they are an unnecessary and overcomplicated approach to content negotiation.
+
+    However, a valid `q=0` value marks the applicable media range as unacceptable and excludes matching representations (unless overridden by a more specific acceptable media range, with `q=0` taking precedence for conflicting duplicate ranges at the same specificity), rather than selecting a representation the client explicitly rejected. Existing media type specificity and renderer ordering behavior otherwise remain unchanged.
 
     This is a valid approach as the HTTP spec deliberately underspecifies how a server should weight server-based preferences against client-based preferences.
 
