@@ -1622,6 +1622,66 @@ class Issue7134Test(TestCase):
         )
 
 
+def get_min_limit():
+    return 3
+
+
+def get_max_limit():
+    return 10
+
+
+class CallableLimitModel(models.Model):
+    value = models.IntegerField(validators=[
+        MinValueValidator(get_min_limit), MaxValueValidator(get_max_limit),
+    ])
+    text = models.CharField(max_length=20, validators=[MinLengthValidator(get_min_limit)])
+
+
+class TestCallableLimitValue(TestCase):
+    """
+    Django validators accept a callable as their limit value. It can only
+    be resolved by the validator, so it must not end up in the field
+    arguments.
+    """
+
+    def get_serializer(self, **kwargs):
+        class TestSerializer(serializers.ModelSerializer):
+            class Meta:
+                model = CallableLimitModel
+                fields = '__all__'
+
+        return TestSerializer(**kwargs)
+
+    def test_callable_limits_are_kept_as_validators(self):
+        fields = self.get_serializer().fields
+
+        assert fields['value'].min_value is None
+        assert fields['value'].max_value is None
+        assert fields['text'].min_length is None
+        assert fields['text'].max_length == 20
+        assert [type(validator) for validator in fields['value'].validators] == [
+            MinValueValidator, MaxValueValidator,
+        ]
+        assert MinLengthValidator in [type(validator) for validator in fields['text'].validators]
+
+    def test_error_messages_use_resolved_limits(self):
+        serializer = self.get_serializer(data={'value': 11, 'text': 'ab'})
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'value': ['Ensure this value is less than or equal to 10.'],
+            'text': ['Ensure this value has at least 3 characters (it has 2).'],
+        }
+
+        serializer = self.get_serializer(data={'value': 2, 'text': 'abc'})
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'value': ['Ensure this value is greater than or equal to 3.'],
+        }
+
+        serializer = self.get_serializer(data={'value': 3, 'text': 'abc'})
+        assert serializer.is_valid(), serializer.errors
+
+
 class ModelDefaultsModel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4)
     title = models.CharField(max_length=20)

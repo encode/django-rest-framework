@@ -2,6 +2,10 @@ import uuid
 import warnings
 
 import pytest
+from django.core.validators import (
+    MaxLengthValidator, MaxValueValidator, MinLengthValidator,
+    MinValueValidator
+)
 from django.db import models
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import path
@@ -1120,6 +1124,28 @@ class TestOperationIntrospection(TestCase):
 
         assert properties['ip']['type'] == 'string'
         assert 'format' not in properties['ip']
+
+    def test_serializer_validators_with_callable_limit_value(self):
+        class Serializer(serializers.Serializer):
+            integer = serializers.IntegerField(
+                validators=(
+                    MaxValueValidator(limit_value=lambda: 99),
+                    MinValueValidator(limit_value=lambda: -11),
+                )
+            )
+            string = serializers.CharField(
+                validators=(
+                    MaxLengthValidator(limit_value=lambda: 10),
+                    MinLengthValidator(limit_value=lambda: 2),
+                )
+            )
+
+        inspector = AutoSchema()
+        properties = inspector.map_serializer(Serializer())['properties']
+
+        assert properties['integer'] == {'type': 'integer', 'maximum': 99, 'minimum': -11}
+        assert properties['string'] == {'type': 'string', 'maxLength': 10, 'minLength': 2}
+        assert JSONOpenAPIRenderer().render(properties)
 
     def test_overridden_tags(self):
         class ExampleStringTagsViewSet(views.ExampleGenericAPIView):

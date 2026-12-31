@@ -169,7 +169,7 @@ def get_field_kwargs(field_name, model_field):
             validator.limit_value for validator in validator_kwarg
             if isinstance(validator, validators.MaxValueValidator)
         ), None)
-        if max_value is not None and isinstance(model_field, NUMERIC_FIELD_TYPES):
+        if max_value is not None and not callable(max_value) and isinstance(model_field, NUMERIC_FIELD_TYPES):
             kwargs['max_value'] = max_value
             validator_kwarg = [
                 validator for validator in validator_kwarg
@@ -182,7 +182,7 @@ def get_field_kwargs(field_name, model_field):
             validator.limit_value for validator in validator_kwarg
             if isinstance(validator, validators.MinValueValidator)
         ), None)
-        if min_value is not None and isinstance(model_field, NUMERIC_FIELD_TYPES):
+        if min_value is not None and not callable(min_value) and isinstance(model_field, NUMERIC_FIELD_TYPES):
             kwargs['min_value'] = min_value
             validator_kwarg = [
                 validator for validator in validator_kwarg
@@ -247,7 +247,7 @@ def get_field_kwargs(field_name, model_field):
         validator.limit_value for validator in validator_kwarg
         if isinstance(validator, validators.MinLengthValidator)
     ), None)
-    if min_length is not None and isinstance(model_field, models.CharField):
+    if min_length is not None and not callable(min_length) and isinstance(model_field, models.CharField):
         kwargs['min_length'] = min_length
         validator_kwarg = [
             validator for validator in validator_kwarg
