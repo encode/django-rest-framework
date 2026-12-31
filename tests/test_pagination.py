@@ -609,6 +609,30 @@ class TestLimitOffset:
         }
 
 
+class TestLimitOffsetHugeLimit(TestCase):
+    """
+    A `limit` beyond the database integer range must not cause an error.
+    """
+
+    def setUp(self):
+        for idx in range(1, 4):
+            CursorPaginationModel.objects.create(created=idx)
+        self.pagination = pagination.LimitOffsetPagination()
+        self.pagination.default_limit = 5
+
+    def paginate(self, params):
+        request = Request(factory.get('/', params))
+        queryset = CursorPaginationModel.objects.order_by('created')
+        results = self.pagination.paginate_queryset(queryset, request)
+        return [obj.created for obj in results]
+
+    def test_huge_limit(self):
+        assert self.paginate({'limit': 10 ** 20}) == [1, 2, 3]
+
+    def test_huge_limit_with_offset(self):
+        assert self.paginate({'limit': 10 ** 20, 'offset': 1}) == [2, 3]
+
+
 class CursorPaginationTestsMixin:
 
     def test_invalid_cursor(self):
