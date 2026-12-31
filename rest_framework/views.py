@@ -455,6 +455,19 @@ class APIView(View):
         Handle any exception that occurs, by returning an appropriate response,
         or re-raising the error.
         """
+        request = getattr(self, 'request', None)
+        if request is not None:
+            # Authentication is lazy, so it has not run yet if the exception
+            # was raised earlier in `initial()`, e.g. for an invalid version.
+            # Run it now, so that rendering the error response does not raise
+            # if a renderer or template accesses `request.user`. A request
+            # that fails authentication is left unauthenticated, and any
+            # other error is left for a later access to `request.user`.
+            try:
+                request.user
+            except Exception:
+                pass
+
         if isinstance(exc, (exceptions.NotAuthenticated,
                             exceptions.AuthenticationFailed)):
             # WWW-Authenticate header for 401 responses, else coerce to 403
