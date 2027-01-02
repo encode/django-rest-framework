@@ -347,6 +347,24 @@ class TestUniquenessTogetherValidation(TestCase):
             ]
         }
 
+    def test_django_non_field_errors_use_drf_key(self):
+        def validate_model(attrs):
+            UniquenessTogetherModel(**attrs).full_clean()
+
+        class Serializer(UniquenessTogetherSerializer):
+            class Meta(UniquenessTogetherSerializer.Meta):
+                validators = [validate_model]
+
+        data = {'race_name': 'example', 'position': 2}
+        serializer = Serializer(data=data)
+        assert not serializer.is_valid()
+        assert serializer.errors == {
+            'non_field_errors': [
+                'Uniqueness together model with this Race name and Position already exists.'
+            ]
+        }
+        assert serializer.errors['non_field_errors'][0].code == 'unique_together'
+
     def test_is_not_unique_together_condition_based(self):
         """
         Failing unique together validation should result in non-field errors when a condition-based

@@ -1,5 +1,3 @@
-import sys
-
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django.test import TestCase
@@ -392,7 +390,6 @@ class ActionDecoratorTestCase(TestCase):
 
         assert str(excinfo.value) == "@action() missing required argument: 'detail'"
 
-    @pytest.mark.skipif(sys.version_info < (3, 11), reason="HTTPMethod was added in Python 3.11")
     def test_method_mapping_http_method(self):
         from http import HTTPMethod
 

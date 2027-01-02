@@ -119,7 +119,9 @@ Default: `None`
 #### DEFAULT_FILTER_BACKENDS
 
 A list of filter backend classes that should be used for generic filtering.
-If set to `None` then generic filtering is disabled.
+An empty list disables generic filtering.
+
+Default: `[]`
 
 #### DEFAULT_PAGINATION_CLASS
 

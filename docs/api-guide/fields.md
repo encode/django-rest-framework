@@ -34,7 +34,8 @@ Defaults to `False`
 
 ### `required`
 
-Normally an error will be raised if a field is not supplied during deserialization.
+Normally an error will be raised if a field is not supplied during deserialization (when creating an instance or performing a full update).
+When the serializer is used with `partial=True`, for example on a `PATCH` request, `required` is not enforced and only the fields present in the input are validated.
 Set to false if this field is not required to be present during deserialization.
 
 Setting this to `False` also allows the object attribute or dictionary key to be omitted from output when serializing the instance. If the key is not present it will simply not be included in the output representation.
@@ -45,9 +46,11 @@ Defaults to `True`. If you're using [Model Serializer](https://www.django-rest-f
 
 If set, this gives the default value that will be used for the field if no input value is supplied. If not set the default behavior is to not populate the attribute at all.
 
-The `default` is not applied during partial update operations. In the partial update case only fields that are provided in the incoming data will have a validated value returned.
+A model default is not the same as a serializer field default. For example, consider a writable `SmallIntegerField` named `status` with choices, a model default, and no uniqueness constraint. A `ModelSerializer` generates an optional `ChoiceField` for it. If the field is omitted from a JSON create request, it is absent from `validated_data`; Django applies the model default when the object is created. REST framework's built-in OpenAPI schema lists the choices but does not include that default.
 
-If you're using [Model Serializer](https://www.django-rest-framework.org/api-guide/serializers/#modelserializer) and the corresponding `Model` field declares a `default`, it will be used as the serializer field default. This does not apply to relational fields such as `ForeignKey`: a model default on a relational field is expressed as a primary key value rather than a model instance, so it is not propagated and only causes the generated serializer field to be not required.
+To supply a default during deserialization and include it in the generated schema, set a non-null, constant `default` on the serializer field, for example with `extra_kwargs = {'status': {'default': 1}}` on the serializer's `Meta` class.
+
+The `default` is not applied during partial update operations. In the partial update case only fields that are provided in the incoming data will have a validated value returned.
 
 May be set to a function or other callable, in which case the value will be evaluated each time it is used. When called, it will receive no arguments. If the callable has a `requires_context = True` attribute, then the serializer field will be passed as an argument.
 
@@ -215,19 +218,19 @@ Uses Django's `django.core.validators.RegexValidator` for validation.
 
 ### SlugField
 
-A `RegexField` that validates the input against the pattern `[a-zA-Z0-9_-]+`.
+A `CharField` that validates the input against the pattern `[a-zA-Z0-9_-]+`.
 
-Corresponds to `django.db.models.fields.SlugField`.
+When `ModelSerializer` generates this field from a `django.db.models.fields.SlugField`, it uses the model field's `max_length` (default `50`).
 
-**Signature:** `SlugField(max_length=50, min_length=None, allow_blank=False)`
+**Signature:** `SlugField(max_length=None, min_length=None, allow_blank=False)`
 
 ### URLField
 
-A `RegexField` that validates the input against a URL matching pattern. Expects fully qualified URLs of the form `http://<host>/<path>`.
+A `CharField` that uses Django's `django.core.validators.URLValidator` to validate fully qualified URLs of the form `http://<host>/<path>`.
 
-Corresponds to `django.db.models.fields.URLField`.  Uses Django's `django.core.validators.URLValidator` for validation.
+When `ModelSerializer` generates this field from a `django.db.models.fields.URLField`, it uses the model field's `max_length` (default `200`).
 
-**Signature:** `URLField(max_length=200, min_length=None, allow_blank=False)`
+**Signature:** `URLField(max_length=None, min_length=None, allow_blank=False)`
 
 ### UUIDField
 
@@ -264,10 +267,11 @@ A field that ensures the input is a valid IPv4 or IPv6 string.
 
 Corresponds to `django.forms.fields.IPAddressField` and `django.forms.fields.GenericIPAddressField`.
 
-**Signature**: `IPAddressField(protocol='both', unpack_ipv4=False, **options)`
+**Signature**: `IPAddressField(protocol='both', **options)`
 
 * `protocol` Limits valid inputs to the specified protocol. Accepted values are 'both' (default), 'IPv4' or 'IPv6'. Matching is case-insensitive.
-* `unpack_ipv4` Unpacks IPv4 mapped addresses like ::ffff:192.0.2.1. If this option is enabled that address would be unpacked to 192.0.2.1. Default is disabled. Can only be used when protocol is set to 'both'.
+
+When `protocol` is `'both'`, IPv4-mapped addresses like `::ffff:192.0.2.1` are unpacked to `192.0.2.1`. With `protocol='IPv6'` they are kept as they are. Unlike Django's `GenericIPAddressField`, this field has no `unpack_ipv4` argument.
 
 ---
 
@@ -764,7 +768,7 @@ to the desired output.
         >>> instance = DataPoint(label='Example', x_coordinate=1, y_coordinate=2)
         >>> out_serializer = DataPointSerializer(instance)
         >>> out_serializer.data
-        ReturnDict([('label', 'Example'), ('coordinates', {'x': 1, 'y': 2})])
+        {'label': 'Example', 'coordinates': {'x': 1, 'y': 2}}
 
 * Unless our field is to be read-only, `to_internal_value` must map back to a dict
 suitable for updating our target object. With `source='*'`, the return from
@@ -781,9 +785,7 @@ suitable for updating our target object. With `source='*'`, the return from
         >>> in_serializer.is_valid()
         True
         >>> in_serializer.validated_data
-        OrderedDict([('label', 'Second Example'),
-                     ('y_coordinate', 4),
-                     ('x_coordinate', 3)])
+        {'label': 'Second Example', 'x_coordinate': 3, 'y_coordinate': 4}
 
 For completeness let's do the same thing again but with the nested serializer
 approach suggested above:
@@ -811,8 +813,7 @@ Serializing:
 
     >>> out_serializer = DataPointSerializer(instance)
     >>> out_serializer.data
-    ReturnDict([('label', 'testing'),
-                ('coordinates', OrderedDict([('x', 1), ('y', 2)]))])
+    {'label': 'Example', 'coordinates': {'x': 1, 'y': 2}}
 
 Deserializing:
 
@@ -820,9 +821,7 @@ Deserializing:
     >>> in_serializer.is_valid()
     True
     >>> in_serializer.validated_data
-    OrderedDict([('label', 'still testing'),
-                 ('x_coordinate', 3),
-                 ('y_coordinate', 4)])
+    {'label': 'Second Example', 'x_coordinate': 3, 'y_coordinate': 4}
 
 But we also get the built-in validation for free:
 
@@ -837,9 +836,8 @@ But we also get the built-in validation for free:
     >>> invalid_serializer.is_valid()
     False
     >>> invalid_serializer.errors
-    ReturnDict([('coordinates',
-                 {'x': ['A valid integer is required.'],
-                  'y': ['A valid integer is required.']})])
+    {'coordinates': {'x': [ErrorDetail(string='A valid integer is required.', code='invalid')],
+                     'y': [ErrorDetail(string='A valid integer is required.', code='invalid')]}}
 
 For this reason, the nested serializer approach would be the first to try. You
 would use the custom field approach when the nested serializer becomes infeasible

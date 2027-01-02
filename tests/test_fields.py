@@ -11,6 +11,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.core.exceptions import NON_FIELD_ERRORS as DJANGO_NON_FIELD_ERRORS
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import IntegerChoices, TextChoices
 from django.http import QueryDict
@@ -23,10 +24,11 @@ from rest_framework.fields import (
     BuiltinSignatureError, DjangoImageField, SkipField, empty,
     is_simple_callable
 )
+from rest_framework.settings import api_settings
 from rest_framework.utils import json
 from tests.models import UUIDForeignKeyTarget
 
-utc = datetime.timezone.utc
+utc = datetime.UTC
 
 # Tests for helper functions.
 # ---------------------------
@@ -863,6 +865,24 @@ class TestNullableBooleanField(TestBooleanField):
     }
     field = serializers.BooleanField(allow_null=True)
 
+    @pytest.mark.parametrize(
+        'input_value,output_value',
+        [
+            ('', None),
+            ('True', True),
+            ('False', False),
+        ]
+    )
+    def test_nullable_boolean_html(self, input_value, output_value):
+        class TestSerializer(serializers.Serializer):
+            bool_field = serializers.BooleanField(allow_null=True)
+
+        data = QueryDict(mutable=True)
+        data.update({'bool_field': input_value})
+        serializer = TestSerializer(data=data)
+        assert serializer.is_valid()
+        assert serializer.validated_data['bool_field'] is output_value
+
 
 # String types...
 
@@ -1067,7 +1087,10 @@ class TestIPAddressField(FieldValues):
         '192.168.33.255': '192.168.33.255',
         '2001:0db8:85a3:0042:1000:8a2e:0370:7334': '2001:db8:85a3:42:1000:8a2e:370:7334',
         '2001:cdba:0:0:0:0:3257:9652': '2001:cdba::3257:9652',
-        '2001:cdba::3257:9652': '2001:cdba::3257:9652'
+        '2001:cdba::3257:9652': '2001:cdba::3257:9652',
+        ' 127.0.0.1 ': '127.0.0.1',
+        ' 2001:cdba::3257:9652 ': '2001:cdba::3257:9652',
+        '::ffff:192.0.2.1': '192.0.2.1',
     }
     invalid_inputs = {
         '127001': ['Enter a valid IPv4 or IPv6 address.'],
@@ -1103,7 +1126,9 @@ class TestIPv6AddressField(FieldValues):
     valid_inputs = {
         '2001:0db8:85a3:0042:1000:8a2e:0370:7334': '2001:db8:85a3:42:1000:8a2e:370:7334',
         '2001:cdba:0:0:0:0:3257:9652': '2001:cdba::3257:9652',
-        '2001:cdba::3257:9652': '2001:cdba::3257:9652'
+        '2001:cdba::3257:9652': '2001:cdba::3257:9652',
+        '2001:cdba::3257:9652\n': '2001:cdba::3257:9652',
+        '::ffff:192.0.2.1': '::ffff:192.0.2.1',
     }
     invalid_inputs = {
         '2001:::9652': ['Enter a valid IPv4 or IPv6 address.'],
@@ -1719,12 +1744,36 @@ class TestTZWithDateTimeField(FieldValues):
             '2016-12-19T10:00:00+05:30': datetime.datetime(2016, 12, 19, 10, tzinfo=kolkata),
             datetime.datetime(2016, 12, 19, 10): datetime.datetime(2016, 12, 19, 10, tzinfo=kolkata),
         }
-        cls.invalid_inputs = {}
+        cls.invalid_inputs = {
+            '0001-01-01T00:00:00': ['Datetime value out of range.'],
+            datetime.datetime(1, 1, 1): ['Datetime value out of range.'],
+        }
         cls.outputs = {
             datetime.datetime(2016, 12, 19, 10): '2016-12-19T10:00:00+05:30',
             datetime.datetime(2016, 12, 19, 4, 30, tzinfo=utc): '2016-12-19T10:00:00+05:30',
         }
         cls.field = serializers.DateTimeField(default_timezone=kolkata)
+
+
+class TestTZBehindUTCWithDateTimeField(FieldValues):
+    """
+    Valid and invalid values for `DateTimeField` in a timezone behind UTC.
+    """
+    @classmethod
+    def setup_class(cls):
+        new_york = ZoneInfo('America/New_York')
+
+        cls.valid_inputs = {
+            '2016-12-19T10:00:00': datetime.datetime(2016, 12, 19, 10, tzinfo=new_york),
+        }
+        cls.invalid_inputs = {
+            '9999-12-31T23:59:59': ['Datetime value out of range.'],
+            datetime.datetime(9999, 12, 31, 23, 59, 59): ['Datetime value out of range.'],
+        }
+        cls.outputs = {
+            datetime.datetime(2016, 12, 19, 10): '2016-12-19T10:00:00-05:00',
+        }
+        cls.field = serializers.DateTimeField(default_timezone=new_york)
 
 
 @override_settings(TIME_ZONE='UTC', USE_TZ=True)
@@ -2273,6 +2322,15 @@ class TestMultipleChoiceField(FieldValues):
         assert field.get_value(QueryDict('')) == []
         field.partial = True
         assert field.get_value(QueryDict('')) == rest_framework.fields.empty
+
+    def test_dict_input_is_invalid(self):
+        # A mapping must not be silently treated as a list of its keys,
+        # matching the behavior of `ListField`.
+        with pytest.raises(serializers.ValidationError) as exc_info:
+            self.field.run_validation({'aircon': True, 'manual': False})
+        assert exc_info.value.detail == [
+            'Expected a list of items but got type "dict".'
+        ]
 
     def test_valid_inputs_is_json_serializable(self):
         for input_value, _ in get_items(self.valid_inputs):
@@ -3003,3 +3061,64 @@ class TestValidationErrorCode:
                 ),
             ]
         }
+
+    def test_validationerror_code_with_dict_from_meta_validator(self):
+        message = 'Price cannot be negative.'
+
+        def check_price(attrs):
+            raise DjangoValidationError({
+                'price': DjangoValidationError(message, code='exc_code'),
+            })
+
+        class ExampleSerializer(serializers.Serializer):
+
+            class Meta:
+                validators = [check_price]
+
+        serializer = ExampleSerializer(data={})
+        serializer.is_valid()
+        assert serializer.errors == {'price': [message]}
+        assert serializer.errors['price'][0].code == 'exc_code'
+
+    def test_django_non_field_errors_are_merged_with_existing_errors(self):
+        existing_message = 'Existing error'
+        django_message = 'Django error'
+
+        def check_dates(attrs):
+            raise DjangoValidationError({
+                api_settings.NON_FIELD_ERRORS_KEY: existing_message,
+                DJANGO_NON_FIELD_ERRORS: django_message,
+            })
+
+        class ExampleSerializer(serializers.Serializer):
+
+            class Meta:
+                validators = [check_dates]
+
+        serializer = ExampleSerializer(data={})
+        serializer.is_valid()
+        assert serializer.errors == {
+            api_settings.NON_FIELD_ERRORS_KEY: [existing_message, django_message],
+        }
+
+    @pytest.mark.parametrize('error_class', [
+        pytest.param(DjangoValidationError, id='django'),
+        pytest.param(serializers.ValidationError, id='drf'),
+    ])
+    def test_dict_error_replaces_earlier_errors_and_stops_validation(self, error_class):
+        def object_validator(attrs):
+            raise error_class('whole object bad')
+
+        def dict_validator(attrs):
+            raise error_class({'a': 'bad a'})
+
+        def later_validator(attrs):
+            pytest.fail('Validators after a dictionary error should not run')
+
+        class ExampleSerializer(serializers.Serializer):
+            class Meta:
+                validators = [object_validator, dict_validator, later_validator]
+
+        serializer = ExampleSerializer(data={})
+        assert not serializer.is_valid()
+        assert serializer.errors == {'a': ['bad a']}

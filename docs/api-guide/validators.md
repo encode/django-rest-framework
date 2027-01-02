@@ -203,7 +203,7 @@ by specifying an empty list for the serializer `Meta.validators` attribute.
 ### Optional fields
 
 By default "unique together" validation enforces that all fields be
-`required=True`. In some cases, you might want to explicit apply
+`required=True`. In some cases, you might want to explicitly apply
 `required=False` to one of the fields, in which case the desired behavior
 of the validation is ambiguous.
 
@@ -216,8 +216,10 @@ For example:
     class BillingRecordSerializer(serializers.ModelSerializer):
         def validate(self, attrs):
             # Apply custom validation either here, or in the view.
+            return attrs
 
         class Meta:
+            model = BillingRecord
             fields = ['client', 'date', 'amount']
             extra_kwargs = {'client': {'required': False}}
             validators = []  # Remove a default "unique together" constraint.

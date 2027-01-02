@@ -67,13 +67,16 @@ Until version 3.3.0 REST framework included built-in support for `?accept=applic
 
 Since the introduction of the content negotiation API this behavior is no longer included in core, but may be added using a custom content negotiation class, if needed.
 
-For example:
+For example, this class accepts `?accept=application/json` or `?accept=text/html` and falls back to the request's `Accept` header for other values:
 
-    class AcceptQueryParamOverride()
+    from rest_framework.negotiation import DefaultContentNegotiation
+
+    class AcceptQueryParamOverride(DefaultContentNegotiation):
         def get_accept_list(self, request):
-           header = request.META.get('HTTP_ACCEPT', '*/*')
-           header = request.query_params.get('_accept', header)
-           return [token.strip() for token in header.split(',')]
+            media_type = request.query_params.get('accept')
+            if media_type in ('application/json', 'text/html'):
+                return [media_type]
+            return super().get_accept_list(request)
 
 ## Doesn't HTML5 support PUT and DELETE forms?
 

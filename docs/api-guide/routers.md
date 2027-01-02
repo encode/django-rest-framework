@@ -281,7 +281,7 @@ Let's take a look at the routes our `CustomReadOnlyRouter` would generate for a 
         lookup_field = 'username'
 
         @action(detail=True)
-        def group_names(self, request, pk=None):
+        def group_names(self, request, username=None):
             """
             Returns a list of all the group names that the given
             user belongs to.
